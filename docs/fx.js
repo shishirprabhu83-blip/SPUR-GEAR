@@ -18,7 +18,8 @@
   var NAV_KEY = "forgeai-fx-nav";
   var LABEL_BOT = "Loading Spur Gear Design Bot";
   var LABEL_HOME = "Returning to ForgeAI";
-  var PAGE = /spur-gear/i.test(location.pathname) ? "solver" : "home";
+  // Match the file name only: the repo/folder name (e.g. /SPUR-GEAR/ on GitHub Pages) must not count.
+  var PAGE = /spur-gear[^\/]*\.html$/i.test(location.pathname) ? "solver" : "home";
   var TAU = Math.PI * 2;
 
   /* ------------------------------------------------------------------
