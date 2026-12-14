@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Spur Gear Design Bot — ForgeAI</title>
   <meta name="description"
-    content="Autonomous Spur Gear Design assistant following the 12-step Design Data Handbook procedure." />
+    content="Autonomous Spur Gear Design assistant following the 9-step Design Data Handbook procedure." />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,6 +15,8 @@
     rel="stylesheet" />
 
   <link rel="stylesheet" href="spur-gear.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <script src="fx.js"></script>
 </head>
 
 <body>
@@ -29,7 +31,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="topbar-left">
-        <a href="index.html" class="brand-link" aria-label="Back to ForgeAI Home">
+        <a href="index.html" class="brand-link" aria-label="Back to ForgeAI Home" data-fx-nav>
           <span class="brand-mark" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -59,7 +61,7 @@
       </div>
 
       <div class="topbar-right">
-        <a href="index.html" class="btn-ghost-sm">← Back to Suite</a>
+        <a href="index.html" class="btn-ghost-sm" data-fx-nav>← Back to Home</a>
         <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme"
           title="Switch Dark / Light Theme">
           <span class="theme-icon theme-icon--sun" aria-hidden="true">
@@ -91,11 +93,11 @@
     <!-- Prompt Header -->
     <section class="prompt-section">
       <div class="prompt-header">
-        <span class="kicker">Autonomous Design Data Handbook Engine · 12-Step Procedure</span>
+        <span class="kicker">Autonomous Design Data Handbook Engine · 9-Step Procedure</span>
         <h2 class="page-heading">Spur Gear <span class="text-gradient">Design Assistant</span></h2>
         <p class="page-sub">
           Paste any spur gear design question below. ForgeAI extracts all given values, applies standard Handbook
-          assumptions for any omitted parameters, and solves all 12 steps automatically.
+          assumptions for any omitted parameters, and solves all 9 steps automatically.
         </p>
       </div>
 
@@ -195,7 +197,7 @@
       <!-- Final engineering verdict -->
       <div class="verdict-card" id="verdictCard"></div>
 
-      <!-- 12 Step Cards Container -->
+      <!-- 9 Step Cards Container -->
       <div class="steps-grid" id="stepsGrid"></div>
     </section>
   </main>

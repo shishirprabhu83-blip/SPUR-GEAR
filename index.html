@@ -16,6 +16,8 @@
     rel="stylesheet" />
 
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="fx.css" />
+  <script src="fx.js"></script>
 </head>
 
 <body>
@@ -35,8 +37,8 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#assistants" class="nav-link">Assistants</a>
-        <a href="#workflow" class="nav-link">Architecture</a>
+        <a href="#assistants" class="nav-link">The Bot</a>
+        <a href="#method" class="nav-link">The Method</a>
         <a href="#credits" class="nav-link">Team &amp; Credits</a>
       </nav>
 
@@ -65,7 +67,7 @@
           </span>
         </button>
 
-        <a href="#assistants" class="nav-cta" data-launch-primary>
+        <a href="spur-gear.html" class="nav-cta" data-fx-nav>
           Launch Bot
         </a>
       </div>
@@ -118,7 +120,7 @@
 
         <!-- Primary CTA + Secondary Link -->
         <div class="hero-actions reveal" data-delay="320">
-          <button type="button" class="btn-primary" id="heroLaunchBtn">
+          <button type="button" class="btn-primary" id="heroLaunchBtn" data-fx-nav="spur-gear.html">
             <span class="btn-glow" aria-hidden="true"></span>
             <span class="btn-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -132,8 +134,8 @@
             <span>Launch Spur Gear Design Bot</span>
           </button>
 
-          <a href="#assistants" class="link-secondary">
-            <span>Explore All Assistants</span>
+          <a href="#method" class="link-secondary">
+            <span>See How It Solves</span>
             <span class="arrow" aria-hidden="true">→</span>
           </a>
         </div>
@@ -141,137 +143,109 @@
         <!-- Subtle Telemetry Strip -->
         <div class="hero-metrics reveal" data-delay="400">
           <div class="metric-pill">
-            <span class="metric-value">01</span>
-            <span class="metric-label">Live Assistant</span>
+            <span class="metric-value" data-fx-count>9</span>
+            <span class="metric-label">Step Notebook Solution</span>
           </div>
           <div class="metric-divider" aria-hidden="true"></div>
           <div class="metric-pill">
-            <span class="metric-value">AGMA / IS</span>
-            <span class="metric-label">Standards Ready</span>
+            <span class="metric-value" data-fx-count>18</span>
+            <span class="metric-label">Handbook Materials</span>
           </div>
           <div class="metric-divider" aria-hidden="true"></div>
           <div class="metric-pill">
-            <span class="metric-value">Modular</span>
-            <span class="metric-label">Extensible Suite</span>
+            <span class="metric-value" data-fx-count>3</span>
+            <span class="metric-label">Strength Checks</span>
           </div>
         </div>
       </div>
 
       <!-- Scroll Hint -->
-      <a href="#assistants" class="scroll-indicator" aria-label="Scroll to Featured Assistants">
+      <a href="#assistants" class="scroll-indicator" aria-label="Scroll to the Spur Gear Design Bot">
         <span class="scroll-mouse">
           <span class="scroll-wheel"></span>
         </span>
       </a>
     </section>
 
-    <!-- ==================== FEATURED BOTS SECTION ==================== -->
+    <!-- ==================== FEATURED BOT ==================== -->
     <section class="section bots-section" id="assistants">
       <div class="container">
         <div class="section-header reveal">
           <div class="section-heading-group">
-            <span class="section-kicker">Design Suite Catalog</span>
-            <h2 class="section-title">Featured Engineering Assistants</h2>
+            <span class="section-kicker">Featured Assistant</span>
+            <h2 class="section-title">One bot. Built for spur gears.</h2>
             <p class="section-subtitle">
-              Purpose-built AI copilots engineered for iterative sizing, material selection, and safety factor
-              verification.
+              Paste a textbook question and get a complete, handbook-backed design written out the way your faculty
+              expects.
             </p>
           </div>
-
-          <!-- Filter & Row Controls -->
-          <div class="catalog-controls">
-            <div class="filter-pills" role="tablist" aria-label="Filter Assistants">
-              <button type="button" class="filter-pill is-active" data-filter="all" role="tab"
-                aria-selected="true">Available</button>
-            </div>
-
-            <div class="row-nav-buttons" aria-label="Scroll Assistants Row">
-              <button type="button" class="row-nav-btn" id="scrollLeftBtn" aria-label="Scroll left">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <button type="button" class="row-nav-btn" id="scrollRightBtn" aria-label="Scroll right">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-            </div>
-          </div>
         </div>
 
-        <!-- Netflix-Style Row Label -->
-        <div class="row-header reveal">
-          <h3 class="row-title">
-            <span class="row-indicator"></span>
-            Machine Elements · Core Collection
-          </h3>
-          <span class="row-count" id="botCountLabel">1 Assistant</span>
-        </div>
+        <div class="reveal">
+          <article class="fx-feature" id="featureCard">
+            <div class="fx-feature-visual" aria-hidden="true">
+              <div class="fx-feature-gears"></div>
+              <span class="fx-chip fx-chip--a">i = z₂ / z₁</span>
+              <span class="fx-chip fx-chip--c">Fw = d₁ · b · Q · K</span>
+              <span class="fx-chip fx-chip--b">Fs = σd · b · π · y · m</span>
+              <span class="fx-feature-caption">Fig. 1 · Spur gear train · common module m</span>
+            </div>
 
-        <!-- Cards Container (populated cleanly by script.js from BOTS_CATALOG) -->
-        <div class="bots-track-wrapper">
-          <div class="bots-row" id="botsGrid" aria-live="polite"></div>
+            <div class="fx-feature-body">
+              <div class="fx-feature-meta">
+                <span class="fx-live-pill"><span class="fx-live-dot" aria-hidden="true"></span>LIVE</span>
+                <span class="bot-category">Power Transmission</span>
+              </div>
+              <h3 class="fx-feature-title">Spur Gear Design Bot</h3>
+              <p class="fx-feature-desc">
+                Reads the question, finds the weaker member, sizes the module with the Lewis equation and checks it
+                against Buckingham dynamic load and wear, all as a 9-step Design Data Handbook solution.
+              </p>
+              <ul class="fx-feature-tags" aria-label="What the bot checks">
+                <li class="bot-tag">Lewis Equation</li>
+                <li class="bot-tag">Weakest Member σd·y</li>
+                <li class="bot-tag">Buckingham Dynamic Load</li>
+                <li class="bot-tag">Wear Check</li>
+                <li class="bot-tag">Standard Module</li>
+              </ul>
+              <a href="spur-gear.html" class="btn-primary fx-feature-btn" data-fx-nav>
+                <span class="btn-glow" aria-hidden="true"></span>
+                <span>Launch Bot</span>
+                <span class="fx-arrow" aria-hidden="true">→</span>
+              </a>
+            </div>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- ==================== ARCHITECTURE / EXTENSIBILITY HIGHLIGHT ==================== -->
-    <section class="section workflow-section" id="workflow">
+    <!-- ==================== THE METHOD ==================== -->
+    <section class="section fx-method-section" id="method">
       <div class="container">
-        <div class="architecture-panel reveal">
-          <div class="arch-copy">
-            <span class="section-kicker">Built for Expansion</span>
-            <h2 class="arch-title">One Unified Platform. Infinite Machine Elements.</h2>
-            <p class="arch-desc">
-              ForgeAI is structured around a modular bot registry. As new domain assistants—from helical springs to
-              shafts, clutches, and rolling-contact bearings—are validated by the Mechanical Engineering team, they plug
-              straight into this suite with zero redesign.
+        <div class="section-header reveal">
+          <div class="section-heading-group">
+            <span class="section-kicker">The Method</span>
+            <h2 class="section-title">Solved the way your notebook expects</h2>
+            <p class="section-subtitle">
+              Every answer follows the same nine Design Data Handbook steps you write in the exam, from given data to
+              the final verdict.
             </p>
-            <div class="arch-pillars">
-              <div class="pillar">
-                <span class="pillar-num">01</span>
-                <div>
-                  <strong>Standard-Backed Math</strong>
-                  <p>Deterministic equations paired with AI parameter reasoning.</p>
-                </div>
-              </div>
-              <div class="pillar">
-                <span class="pillar-num">02</span>
-                <div>
-                  <strong>Instant Iteration</strong>
-                  <p>Explore module, face width, and material trade-offs in seconds.</p>
-                </div>
-              </div>
-              <div class="pillar">
-                <span class="pillar-num">03</span>
-                <div>
-                  <strong>Plug-and-Play Registry</strong>
-                  <p>Add new assistants directly through a single configuration entry.</p>
-                </div>
-              </div>
-            </div>
           </div>
+        </div>
 
-          <div class="arch-preview" aria-hidden="true">
-            <div class="code-window">
-              <div class="code-window-bar">
-                <span class="dot dot-red"></span>
-                <span class="dot dot-amber"></span>
-                <span class="dot dot-green"></span>
-                <span class="code-filename">forgeai.registry.js</span>
-              </div>
-              <pre class="code-block"><code><span class="c-key">registerAssistant</span>({
-  <span class="c-prop">id</span>: <span class="c-str">"spur-gear-bot"</span>,
-  <span class="c-prop">name</span>: <span class="c-str">"Spur Gear Design Bot"</span>,
-  <span class="c-prop">status</span>: <span class="c-badge">"Available"</span>,
-  <span class="c-prop">checks</span>: [<span class="c-str">"Lewis Bending"</span>, <span class="c-str">"Buckingham Wear"</span>],
-  <span class="c-prop">ready</span>: <span class="c-bool">true</span>
-});</code></pre>
-            </div>
-          </div>
+        <div class="fx-method reveal">
+          <div class="fx-rail" aria-hidden="true"><span class="fx-rail-fill"></span></div>
+          <ol class="fx-method-steps">
+            <li class="fx-step"><span class="fx-step-num">1</span><strong class="fx-step-title">Given Data</strong><code class="fx-step-formula">P, N₁, z₁, σd</code></li>
+            <li class="fx-step"><span class="fx-step-num">2</span><strong class="fx-step-title">Velocity Ratio</strong><code class="fx-step-formula">i = N₁/N₂ = z₂/z₁</code></li>
+            <li class="fx-step"><span class="fx-step-num">3</span><strong class="fx-step-title">Weakest Member</strong><code class="fx-step-formula">min(σd · y)</code></li>
+            <li class="fx-step"><span class="fx-step-num">4</span><strong class="fx-step-title">Assumptions</strong><code class="fx-step-formula">Cs, b, quality</code></li>
+            <li class="fx-step"><span class="fx-step-num">5</span><strong class="fx-step-title">Lewis Module</strong><code class="fx-step-formula">Ft = π σd Cv b y m</code></li>
+            <li class="fx-step"><span class="fx-step-num">6</span><strong class="fx-step-title">Static Check</strong><code class="fx-step-formula">σd′ ≤ σd</code></li>
+            <li class="fx-step"><span class="fx-step-num">7</span><strong class="fx-step-title">Dynamic Check</strong><code class="fx-step-formula">Fs ≥ Fd</code></li>
+            <li class="fx-step"><span class="fx-step-num">8</span><strong class="fx-step-title">Wear Check</strong><code class="fx-step-formula">Fw ≥ Fd</code></li>
+            <li class="fx-step"><span class="fx-step-num">9</span><strong class="fx-step-title">Conclusion</strong><code class="fx-step-formula">m, b, d₁, d₂, a</code></li>
+          </ol>
         </div>
       </div>
     </section>
@@ -365,31 +339,6 @@
       <p class="footer-meta">Department of Mechanical Engineering | GenAI Activity</p>
     </div>
   </footer>
-
-  <!-- ==================== BOT LAUNCH / PREVIEW MODAL ==================== -->
-  <div class="modal-backdrop" id="botModal" hidden aria-hidden="true">
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 6 6 18"></path>
-          <path d="m6 6 12 12"></path>
-        </svg>
-      </button>
-
-      <div class="modal-badge-row">
-        <span class="bot-status" id="modalStatusBadge">Available</span>
-        <span class="modal-category" id="modalCategory">Power Transmission</span>
-      </div>
-
-      <h3 class="modal-title" id="modalTitle">Spur Gear Design Bot</h3>
-      <p class="modal-desc" id="modalDesc"></p>
-
-      <div class="modal-specs" id="modalSpecs"></div>
-
-      <div class="modal-actions" id="modalActions"></div>
-    </div>
-  </div>
 
   <script src="script.js"></script>
 </body>

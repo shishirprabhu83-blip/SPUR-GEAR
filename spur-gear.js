@@ -421,10 +421,12 @@
     ].join("");
 
     resultsSection.hidden = false;
+    if (window.ForgeFX) window.ForgeFX.animateResults(resultsSection);
     resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleSolve() {
+    if (solveBtn.disabled) return; // a solve animation is already running
     const raw = questionInput.value.trim();
     if (!raw) {
       parseStatus.textContent = "Please paste a Spur Gear Design question (or click Load Example Question) first.";
@@ -433,8 +435,15 @@
     }
 
     const result = Engine.solveQuestionAutonomously(raw);
-    parseStatus.textContent = `Solved in 9-step university notebook format (m = ${result.step5_moduleCalc.selectedModule} mm).`;
-    renderResults(result);
+    const finish = () => {
+      parseStatus.textContent = `Solved in 9-step university notebook format (m = ${result.step5_moduleCalc.selectedModule} mm).`;
+      renderResults(result);
+    };
+    if (window.ForgeFX) {
+      window.ForgeFX.solveSequence({ button: solveBtn, status: parseStatus }, finish);
+    } else {
+      finish();
+    }
   }
 
   function initEvents() {
@@ -457,6 +466,13 @@
     });
 
     solveBtn.addEventListener("click", handleSolve);
+
+    questionInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        handleSolve();
+      }
+    });
 
     copySolutionBtn.addEventListener("click", async () => {
       if (!lastPlainText) return;
