@@ -1015,7 +1015,7 @@
     const toothProfileLabel = { "full_14.5": "14½° Full-Depth Involute", full_20: "20° Full-Depth Involute", stub_20: "20° Stub Involute" }[p.toothProfile];
     const dutyKey = p.hoursPerDay <= 3 ? "intermittent" : p.hoursPerDay <= 10 ? "normal" : "continuous";
 
-    return {
+    const result = {
       step1_given: parsed.givenItems,
       step2_velocityRatio: step2,
       step3_weakest: {
@@ -1101,6 +1101,508 @@
         wearSafe: checks.wearSafe,
       },
     };
+    result.steps = buildSolutionSteps(result);
+    return result;
+  }
+
+  // =========================================================================
+  // SOLUTION BLOCKS: each step as typed display blocks (calc, choice, table, interp,
+  // compare, note, selected). Every number is read from the solved result above.
+  // Math strings are LaTeX; relations are written with spaces (" = ", " \\ge ") so the
+  // renderer can align them on the relation sign.
+  // =========================================================================
+  function buildSolutionSteps(res) {
+    const s1 = res.step1_given;
+    const s2 = res.step2_velocityRatio;
+    const s3 = res.step3_weakest;
+    const s4 = res.step4_assumptions;
+    const s5 = res.step5_moduleCalc;
+    const c = res.checks;
+    const s9 = res.step9_conclusion;
+    const centre = s2.mode === "centre";
+    const [A, B] = LEWIS_COEFF[res.extracted.profile] || LEWIS_COEFF.full_20;
+    const fx = (x, d) => Number(x).toFixed(d);
+    const y5 = (y) => num(y, 5);
+    const m = s5.selectedModule;
+    const k = s4.faceWidthFactor;
+    const E1 = s3.pinionMat.E;
+    const E2 = s3.gearMat.E;
+    const lower = (s) => String(s).toLowerCase();
+
+    const calc = (o) => ({
+      type: "calc", find: o.find, symbol: o.symbol || null, formula: o.formula, substitution: o.substitution || null,
+      work: o.work || [], result: o.result, unit: o.unit || null, ref: o.ref || null, tag: o.tag || null, tagNote: o.tagNote || null,
+    });
+    const note = (tone, text) => ({ type: "note", tone, text });
+    const choice = (title, condition, decision, ref) => ({ type: "choice", title, condition, decision, ref: ref || null });
+    const table = (title, columns, rows, highlightRow) => ({ type: "table", title, columns, rows, highlightRow: highlightRow == null ? null : highlightRow });
+    const selected = (label, value, sub, tone) => ({ type: "selected", label, value, sub: sub || null, tone: tone || "ok" });
+    const compare = (label, left, op, right, ok, msgOk, msgBad) => ({
+      type: "compare", label, left, op, right, verdict: ok ? "safe" : "unsafe", message: ok ? msgOk : msgBad,
+    });
+    const status = (ok, yes, no) => ({ ok, text: ok ? yes : no });
+
+    // Cv: the rule that picks the equation, then the equation itself (Eq. 12.6(a)–(e), p. 205)
+    function cvBlocks(sel, v) {
+      const vS = num(v, 2);
+      const mt = /^([\d.]+) \/ \(([\d.]+) \+ (√?)v\)$/.exec(CV_EQUATIONS[sel.key].formula);
+      const vt = mt[3] ? "\\sqrt{v}" : "v";
+      const vs = mt[3] ? `\\sqrt{${vS}}` : vS;
+      let cond;
+      if (sel.key === "e") cond = "Non-metallic gears";
+      else if (/^stated/.test(sel.reason)) cond = `Stated: ${lower(sel.label)} (${sel.range}), v = ${vS} m/s`;
+      else cond = `${sel.reason.replace("v", `v = ${vS}`)} m/s`;
+      const out = [
+        choice("Velocity factor selection", cond, `${sel.label} · Eq. ${sel.eq}`, "p. 205"),
+        calc({
+          find: "Velocity factor", symbol: "C_v",
+          formula: `C_v = \\dfrac{${mt[1]}}{${mt[2]} + ${vt}}`,
+          substitution: `C_v = \\dfrac{${mt[1]}}{${mt[2]} + ${vs}}`,
+          result: `C_v = ${fx(sel.cv, 4)}`, ref: `Eq. ${sel.eq}, p. 205`,
+        }),
+      ];
+      if (sel.note) out.push(note("warning", sel.note));
+      return out;
+    }
+
+    const yCalc = (idx, who, z, y) => calc({
+      find: `Lewis form factor, ${who}`, symbol: `y_${idx}`,
+      formula: `y_${idx} = ${A} - \\dfrac{${B}}{z_${idx}}`,
+      substitution: `y_${idx} = ${A} - \\dfrac{${B}}{${num(z)}}`,
+      result: `y_${idx} = ${y5(y)}`, ref: s3.toothProfileLabel,
+    });
+    const strengthTable = (title, z1, z2, y1, y2, s1y, s2y, weaker, d) => table(
+      title,
+      ["", "z", "σd (MPa)", "y", "σd·y (MPa)"],
+      [
+        ["Pinion", num(z1), String(s3.pinionMat.sigmaD), y5(y1), fx(s1y, d)],
+        ["Gear", num(z2), String(s3.gearMat.sigmaD), y5(y2), fx(s2y, d)],
+      ],
+      weaker === "Pinion" ? 0 : 1
+    );
+
+    const steps = [];
+    const titles = centre
+      ? {
+          2: "Velocity Ratio, Diameters and Teeth",
+          3: "Identify the Weakest Member (σd·y)",
+          5: "Module Calculation (Lewis Equation)",
+          6: "Check for Static Loading",
+          7: "Check for Dynamic Loading (Eq. 12.12a, p. 207)",
+          8: "Check for Wear Loading (based on pinion values)",
+        }
+      : {
+          2: "Velocity Ratio and Number of Teeth on Gear",
+          3: "Identify the Weakest Member (using σd × y)",
+          5: "Module Calculation based on Static Strength (Lewis Equation)",
+          6: `Check for Static Loading (with m = ${m} mm)`,
+          7: "Check for Dynamic Loading (Buckingham’s Equation)",
+          8: "Check for Wear Loading",
+        };
+
+    // ---------------- Step 1 · Given Data ----------------
+    const tagKey = { Given: "given", Derived: "derived", Assumed: "assumed" };
+    steps.push({
+      number: 1, title: "Given Data", refs: ["Extracted from question"], visual: "before",
+      blocks: [table(null, ["Quantity", "Value", "Source"], s1.map((g) => [g.label, g.value, { tag: tagKey[g.tag] || lower(g.tag) }]))],
+    });
+
+    // ---------------- Step 2 ----------------
+    const b2 = [];
+    if (!centre) {
+      b2.push(calc({
+        find: "Velocity ratio", symbol: "i",
+        formula: "i = \\dfrac{n_1}{n_2} = \\dfrac{z_2}{z_1}",
+        substitution: `i = \\dfrac{${s2.n1}}{${num(s2.n2, 2)}}`,
+        result: `i = ${fx(s2.i, 3)}`,
+      }));
+      b2.push(calc({
+        find: "Number of teeth on the gear", symbol: "z_2",
+        formula: "z_2 = i\\,z_1", substitution: `z_2 = ${fx(s2.i, 3)} \\times ${s2.z1}`,
+        result: `z_2 = ${s2.z2}`, unit: "teeth",
+      }));
+      if (s2.consistencyNote) b2.push(note(/NOT/.test(s2.consistencyNote) ? "warning" : "info", s2.consistencyNote));
+    } else {
+      const i = s2.i;
+      if (s2.n2Given) {
+        b2.push(calc({
+          find: "Velocity ratio", symbol: "i",
+          formula: "i = \\dfrac{n_1}{n_2}",
+          substitution: `i = \\dfrac{${s2.n1}}{${num(s2.n2, 2)}}`,
+          result: `i = ${num(i)}`,
+        }));
+      } else {
+        b2.push(calc({
+          find: "Gear speed", symbol: "n_2",
+          formula: "n_2 = \\dfrac{n_1}{i}", substitution: `n_2 = \\dfrac{${s2.n1}}{${num(i)}}`,
+          result: `n_2 = ${num(s2.n2, 2)}`, unit: "rpm",
+        }));
+      }
+      b2.push(note("info", `i = n₁/n₂ = d₂/d₁ = z₂/z₁ = ${num(i)}, so d₂ = ${num(i)}·d₁ and z₂ = ${num(i)}·z₁.`));
+      b2.push(calc({
+        find: "Pinion pitch diameter (from the centre distance)", symbol: "d_1",
+        formula: "d_1 = \\dfrac{2\\,C_d}{1 + i}",
+        substitution: `d_1 = \\dfrac{2 \\times ${num(s2.a)}}{1 + ${num(i)}}`,
+        work: [`d_1 = \\dfrac{${num(2 * s2.a)}}{${num(1 + i)}}`],
+        result: `d_1 = ${num(s2.d1Known)}`, unit: "mm",
+      }));
+      b2.push(calc({
+        find: "Gear pitch diameter", symbol: "d_2",
+        formula: "d_2 = i\\,d_1", substitution: `d_2 = ${num(i)} \\times ${num(s2.d1Known)}`,
+        result: `d_2 = ${num(s2.d2Known)}`, unit: "mm",
+      }));
+      b2.push(note("info", "(d₁ + d₂)/2 = Cd fixes both pitch diameters; z₁ = d₁/m and z₂ = d₂/m follow once m is chosen in Step 5."));
+    }
+    steps.push({ number: 2, title: titles[2], refs: ["Kinematics"], blocks: b2 });
+
+    // ---------------- Step 3 · Weakest member ----------------
+    const b3 = [];
+    if (!centre) {
+      b3.push(yCalc(1, "pinion", s2.z1, s3.lewisPinion.y));
+      b3.push(yCalc(2, "gear", s2.z2, s3.lewisGear.y));
+      b3.push(strengthTable("Strength factor σd·y", s2.z1, s2.z2, s3.lewisPinion.y, s3.lewisGear.y, s3.pinionStrength, s3.gearStrength, s3.weakerMember, 3));
+      const [lo, hi] = s3.weakerMember === "Pinion" ? [s3.pinionStrength, s3.gearStrength] : [s3.gearStrength, s3.pinionStrength];
+      b3.push(selected("Design is based on the weaker member", s3.weakerMember, `σd·y = ${fx(lo, 3)} ≤ ${fx(hi, 3)} · governing σd = ${s3.governingMat.sigmaD} MPa`));
+    } else {
+      const m1 = s3.assumeM1;
+      b3.push(note("assumption", `Assume m = 1 only to find y: z₁ = d₁/m = ${num(m1.z1)}, z₂ = d₂/m = ${num(m1.z2)}.`));
+      b3.push(yCalc(1, "pinion (m = 1)", m1.z1, m1.y1));
+      b3.push(yCalc(2, "gear (m = 1)", m1.z2, m1.y2));
+      b3.push(strengthTable("Strength factor σd·y (m = 1)", m1.z1, m1.z2, m1.y1, m1.y2, m1.s1y, m1.s2y, m1.weakerMember, 3));
+      b3.push(selected(
+        "Design is based on the weaker member", m1.weakerMember,
+        m1.weakerMember === "Pinion"
+          ? `σd₁·y₁ = ${fx(m1.s1y, 3)} is less than σd₂·y₂ = ${fx(m1.s2y, 3)}`
+          : `σd₂·y₂ = ${fx(m1.s2y, 3)} is less than σd₁·y₁ = ${fx(m1.s1y, 3)}`
+      ));
+    }
+    steps.push({ number: 3, title: titles[3], refs: [s3.toothProfileLabel, "Eq. 12.5(a)"], blocks: b3 });
+
+    // ---------------- Step 4 · Assumptions ----------------
+    const csTag = s4.serviceBucket === "given" ? "given" : /default/.test(s4.csText) ? "assumed" : "table";
+    const csBasis = (/\((.*)\)$/.exec(s4.csText) || [null, s4.csText])[1];
+    const faceAssumed = s4.extraAssumptions.some((a) => /^Face width b not specified/.test(a));
+    const cFormula = c.cLookup.method === "formula";
+    const rows4 = [
+      ["Service factor", `Cₛ = ${s4.cs}`, csBasis, { tag: csTag }],
+      ["Face width", `b = ${k}m`, "Eq. 12.5(f), p. 205: 9.5m ≤ b ≤ 12.5m", { tag: faceAssumed ? "assumed" : "given" }],
+      ["Velocity factor", "Eq. 12.6(a)–(e)", "Chosen from v, p. 205", { tag: "table" }],
+      ["Tooth error e", "Class II, carefully cut", "Table 12.13, p. 237", { tag: "table" }],
+      ["Dynamic factor C", cFormula ? "C = k·e / (1/E₁ + 1/E₂)" : "Table 12.12", cFormula ? "Material pair not in Table 12.12" : "p. 236", { tag: cFormula ? "formula-fallback" : "table" }],
+    ];
+    if (centre) rows4.push(["Trial module", "m = 1", "Only to find y for the weaker member (Step 3)", { tag: "assumed" }]);
+    const b4 = [table("Design assumptions", ["Item", "Value", "Basis", "Source"], rows4)];
+    s4.extraAssumptions
+      .filter((a) => !/^Face width b not specified/.test(a))
+      .forEach((a) => b4.push(note(/^K from formula|Table 12\.12 has no row/.test(a) ? "warning" : "assumption", a)));
+    steps.push({ number: 4, title: "Assumptions", refs: ["Design Data Handbook"], blocks: b4 });
+
+    // ---------------- Step 5 · Module ----------------
+    const b5 = [];
+    if (centre) {
+      const d1 = s5.d1Known;
+      const wSub = s5.weakerAtM1 === "Pinion" ? "₁" : "₂";
+      b5.push(calc({
+        find: "Pitch line velocity", symbol: "v",
+        formula: "v = \\dfrac{\\pi\\,d_1\\,n_1}{60 \\times 1000}",
+        substitution: `v = \\dfrac{\\pi \\times ${num(d1)} \\times ${s2.n1}}{60000}`,
+        result: `v = ${fx(s5.vPrelim, 2)}`, unit: "m/s",
+      }));
+      b5.push(note("info", "d₁ is fixed by the centre distance, so v is known before the module."));
+      b5.push(calc({
+        find: "Tangential load", symbol: "F_t",
+        formula: "F_t = \\dfrac{1000\\,P\\,C_s}{v}",
+        substitution: `F_t = \\dfrac{1000 \\times ${s5.powerKw} \\times ${s5.cs}}{${fx(s5.vPrelim, 2)}}`,
+        result: `F_t = ${fx(s5.ftPrelim, 2)}`, unit: "N", ref: "Eq. 12.7(a), p. 205",
+      }));
+      b5.push(...cvBlocks(s5.cvSelPrelim, s5.vPrelim));
+      b5.push(calc({
+        find: `Module from Lewis equation (b = ${k}m, y = y${wSub} = ${y5(s5.yW)})`, symbol: "m",
+        formula: "F_t = \\pi\\,\\sigma_d\\,C_v\\,b\\,y\\,m",
+        substitution: `${fx(s5.ftPrelim, 2)} = \\pi \\times ${s5.sigmaW} \\times ${k}m \\times ${y5(s5.yW)} \\times m \\times ${fx(s5.cvSelPrelim.cv, 4)}`,
+        work: [`m^2 = ${fx(s5.mSquared, 3)}`],
+        result: `m = ${fx(s5.mPrelim, 3)}`, unit: "mm", ref: "Eq. 12.5(a), p. 205",
+      }));
+      s5.trials.filter((t) => !(t.whole && t.ok)).forEach((t) => {
+        b5.push(choice(
+          "Standard module trial (Table 12.2, p. 229)",
+          `m = ${t.m} mm`,
+          t.whole
+            ? `z₁ = ${num(d1)}/${t.m} = ${t.z1} ✓, but σd' = ${fx(t.sigmaInduced, 2)} > ${t.sigmaAllow} MPa → next module`
+            : `z₁ = ${num(d1)}/${t.m} = ${num(t.z1, 3)}, not a whole number → next module`
+        ));
+      });
+      const whole = isWhole(d1 / m);
+      b5.push(selected(
+        "Standard module (Table 12.2, p. 229)", `m = ${m} mm`,
+        whole ? `z₁ = ${num(d1)} / ${m} = ${s2.z1} ✓ whole number` : `z₁ rounded to ${s2.z1} (d₁/m = ${num(d1 / m, 3)})`,
+        whole ? "ok" : "bad"
+      ));
+      b5.push(table(
+        "Final dimensions",
+        ["m", "b", "d₁", "d₂", "z₁", "z₂"],
+        [[`${m} mm`, `${num(c.b)} mm`, `${num(c.d1)} mm`, `${num(c.d2)} mm`, String(s2.z1), String(s2.z2)]]
+      ));
+      b5.push(strengthTable(
+        "Recalculate y₁ and y₂ (m = 1 was assumed)", s2.z1, s2.z2,
+        s3.lewisPinion.y, s3.lewisGear.y, s3.pinionStrength, s3.gearStrength, s3.weakerMember, 2
+      ));
+      b5.push(note("info", s5.weakerChanged
+        ? `The weaker member changes to the ${lower(s3.weakerMember)}; the checks continue with the ${lower(s3.weakerMember)}.`
+        : `The ${lower(s3.weakerMember)} is still the weaker member.`));
+      b5.push(note("info", "v depends on d₁, which is fixed by the centre distance, so Cv does not change with m."));
+    } else {
+      const yG = s3.governingLewis.y;
+      b5.push(calc({
+        find: "Pitch line velocity (in terms of m)", symbol: "v",
+        formula: "v = \\dfrac{\\pi\\,d_1\\,n_1}{60000} = \\dfrac{\\pi\\,m\\,z_1\\,n_1}{60000}",
+        substitution: `v = \\dfrac{\\pi \\times m \\times ${s2.z1} \\times ${s2.n1}}{60000}`,
+        result: `v = ${fx(s5.vCoeff, 4)}\\,m`,
+      }));
+      b5.push(note("info", "With m in mm, v is in m/s."));
+      b5.push(calc({
+        find: "Tangential load (in terms of v)", symbol: "F_t",
+        formula: "F_t = \\dfrac{1000\\,P\\,C_s}{v}",
+        substitution: `F_t = \\dfrac{1000 \\times ${s5.powerKw} \\times ${s5.cs}}{v}`,
+        result: `F_t = \\dfrac{${num(s5.ftNumerator, 1)}}{v}`, unit: "N", ref: "Eq. 12.7(a), p. 205",
+      }));
+      b5.push(calc({
+        find: `Module from Lewis equation (b = ${k}m, y = ${y5(yG)}, ${lower(s3.weakerMember)})`, symbol: "m",
+        formula: "F_t = \\pi\\,\\sigma_d\\,C_v\\,b\\,y\\,m",
+        substitution: `\\dfrac{${num(s5.ftNumerator, 1)}}{${fx(s5.vCoeff, 4)}\\,m} = \\pi \\times ${s3.governingMat.sigmaD} \\times C_v \\times ${k}m \\times ${y5(yG)} \\times m`,
+        result: `m = ${fx(s5.mPrelim, 3)}`, unit: "mm", ref: "Eq. 12.5(a), p. 205",
+      }));
+      b5.push(note("info", "Cv depends on v, and v depends on m, so the Lewis equation is solved for m by trial."));
+      b5.push(calc({
+        find: "Pitch line velocity at this module", symbol: "v",
+        formula: `v = ${fx(s5.vCoeff, 4)}\\,m`, substitution: `v = ${fx(s5.vCoeff, 4)} \\times ${fx(s5.mPrelim, 3)}`,
+        result: `v = ${fx(s5.vPrelim, 2)}`, unit: "m/s",
+      }));
+      b5.push(...cvBlocks(s5.cvSelPrelim, s5.vPrelim));
+      b5.push(selected("Standard module (Table 12.2, p. 229)", `m = ${m} mm`, `Next standard module ≥ ${fx(s5.mPrelim, 3)} mm`));
+    }
+    steps.push({ number: 5, title: titles[5], refs: ["Eq. 12.5(a)", "Eq. 12.7(a)", "Eq. 12.6", "Table 12.2"], blocks: b5 });
+
+    // ---------------- Step 6 · Static check ----------------
+    const yFin = s3.governingLewis.y;
+    const sigFin = s3.governingMat.sigmaD;
+    const wIdx = s3.weakerMember === "Pinion" ? 1 : 2;
+    const wFin = wIdx === 1 ? "₁" : "₂";
+    const b6 = [];
+    if (!centre) {
+      b6.push(table(`Dimensions with m = ${m} mm`, [`b = ${k}m`, "d₁ = m·z₁", "d₂ = m·z₂"], [[`${num(c.b)} mm`, `${num(c.d1)} mm`, `${num(c.d2)} mm`]]));
+      b6.push(calc({
+        find: "Pitch line velocity", symbol: "v",
+        formula: "v = \\dfrac{\\pi\\,d_1\\,n_1}{60000}",
+        substitution: `v = \\dfrac{\\pi \\times ${num(c.d1)} \\times ${s2.n1}}{60000}`,
+        result: `v = ${fx(c.v, 2)}`, unit: "m/s",
+      }));
+      b6.push(calc({
+        find: "Tangential load", symbol: "F_t",
+        formula: "F_t = \\dfrac{1000\\,P\\,C_s}{v}",
+        substitution: `F_t = \\dfrac{1000 \\times ${s5.powerKw} \\times ${s5.cs}}{${fx(c.v, 2)}}`,
+        result: `F_t = ${fx(c.ft, 2)}`, unit: "N", ref: "Eq. 12.7(a), p. 205",
+      }));
+      b6.push(...cvBlocks(c.cvSel, c.v));
+    }
+    b6.push(calc({
+      find: "Induced bending stress", symbol: "\\sigma_d'",
+      formula: `\\sigma_d' = \\dfrac{F_t}{\\pi\\,C_v\\,b\\,y_${wIdx}\\,m}`,
+      substitution: `\\sigma_d' = \\dfrac{${fx(c.ft, 2)}}{\\pi \\times ${fx(c.cv, 4)} \\times ${num(c.b)} \\times ${y5(yFin)} \\times ${m}}`,
+      result: `\\sigma_d' = ${fx(c.sigmaDInduced, 2)}`, unit: "MPa", ref: "Eq. 12.5(a), p. 205",
+    }));
+    if (centre) b6.push(note("info", `Fₜ = ${fx(c.ft, 2)} N and Cv = ${fx(c.cv, 4)} are the same as in Step 5, because v is fixed by d₁.`));
+    b6.push(compare(
+      "Static check",
+      { name: "σd' (induced)", value: fx(c.sigmaDInduced, 2), unit: "MPa" },
+      c.staticSafe ? "≤" : ">",
+      { name: `σd${wFin} (allowable)`, value: String(sigFin), unit: "MPa" },
+      c.staticSafe, "Condition satisfied: the gears are safe in static loading.", "Not satisfied: the gears are NOT safe in static loading."
+    ));
+    steps.push({ number: 6, title: titles[6], refs: ["Eq. 12.5(a)"], status: status(c.staticSafe, "Condition Satisfied", "Not Satisfied"), blocks: b6 });
+
+    // ---------------- Step 7 · Dynamic check ----------------
+    const el = c.errorLookup;
+    const cl = c.cLookup;
+    const k3 = num(c.kv / c.v, 2);
+    const eTxt = num(el.e, 4);
+    const vS = fx(c.v, 2);
+    const ftS = fx(c.ft, 2);
+    const cS = fx(c.C, 2);
+    const cbFt = c.cb + c.ft;
+    const b7 = [table("Known values", ["K₃", "v (m/s)", "Fₜ (N)", "b (mm)"], [[k3, vS, ftS, num(c.b)]])];
+    if (el.interpolated) {
+      b7.push({
+        type: "interp", source: `Table ${el.table}, ${el.gearClass} carefully cut gears, p. ${el.page}`, x: "m (mm)", y: "e (mm)",
+        rows: [[String(el.m1), num(el.e1Row)], [String(el.module), "?"], [String(el.m2), num(el.e2Row)]],
+        working: [
+          "e = e_1 + (e_2 - e_1)\\,\\dfrac{m - m_1}{m_2 - m_1}",
+          `e = ${num(el.e1Row)} + (${num(el.e2Row)} - ${num(el.e1Row)})\\,\\dfrac{${el.module} - ${el.m1}}{${el.m2} - ${el.m1}}`,
+        ],
+        result: `e = ${eTxt}`, unit: "mm",
+      });
+    } else {
+      b7.push(table(`Tooth error e from Table ${el.table} (p. ${el.page}), ${el.gearClass} carefully cut gears`, ["m (mm)", "e (mm)"], [[String(el.m1), eTxt]], 0));
+    }
+    if (el.note) b7.push(note("info", el.note));
+    if (cl.method === "formula") {
+      b7.push(calc({
+        find: "Dynamic factor", symbol: "C",
+        formula: "C = \\dfrac{k\\,e}{\\dfrac{1}{E_1} + \\dfrac{1}{E_2}}",
+        substitution: `C = \\dfrac{${cl.k} \\times ${eTxt}}{\\dfrac{1}{${cl.E1}} + \\dfrac{1}{${cl.E2}}}`,
+        result: `C = ${cS}`, unit: "N/mm", tag: "formula-fallback", tagNote: `${cl.row} is not in Table 12.12`,
+      }));
+      b7.push(note("warning", `${cl.row} is not in Table ${cl.table} (p. ${cl.page}), so C was found from the formula.`));
+    } else if (cl.interpolated) {
+      const slope = (cl.C2 - cl.C1) / (cl.e2 - cl.e1);
+      const de = cl.e - cl.e1;
+      b7.push({
+        type: "interp", source: `Table ${cl.table}, ${cl.row}, p. ${cl.page}`, x: "e (mm)", y: "C (N/mm)",
+        rows: [[num(cl.e1), num(cl.C1, 2)], [eTxt, "?"], [num(cl.e2), num(cl.C2, 2)]],
+        working: [
+          `\\dfrac{${num(cl.C2, 2)} - ${num(cl.C1, 2)}}{${num(cl.e2)} - ${num(cl.e1)}} = \\dfrac{C - ${num(cl.C1, 2)}}{${eTxt} - ${num(cl.e1)}}`,
+          `${num(slope, 2)} = \\dfrac{C - ${num(cl.C1, 2)}}{${num(de, 5)}}`,
+          `C = ${num(cl.C1, 2)} + ${(slope * de).toFixed(2)}`,
+        ],
+        result: `C = ${cS}`, unit: "N/mm",
+      });
+    } else {
+      b7.push(table(`Dynamic factor C from Table ${cl.table} (p. ${cl.page}), ${cl.row}`, ["e (mm)", "C (N/mm)"], [[num(cl.e1), num(cl.C1, 2)]], 0));
+      b7.push(note("info", `e = ${eTxt} is a column of the table, so C is read directly.`));
+    }
+    b7.push(calc({
+      find: "Dynamic load (Buckingham)", symbol: "F_d",
+      formula: "F_d = F_t + \\dfrac{K_3\\,v\\,(C\\,b + F_t)}{K_3\\,v + \\sqrt{C\\,b + F_t}}",
+      substitution: `F_d = ${ftS} + \\dfrac{(${k3} \\times ${vS})(${cS} \\times ${num(c.b)} + ${ftS})}{(${k3} \\times ${vS}) + \\sqrt{${cS} \\times ${num(c.b)} + ${ftS}}}`,
+      work: [
+        `F_d = ${ftS} + \\dfrac{${c.kv.toFixed(2)} \\times ${cbFt.toFixed(2)}}{${c.kv.toFixed(2)} + ${Math.sqrt(cbFt).toFixed(2)}}`,
+        `F_d = ${ftS} + ${(c.fd - c.ft).toFixed(2)}`,
+      ],
+      result: `F_d = ${fx(c.fd, 2)}`, unit: "N", ref: "Eq. 12.12(a), p. 207",
+    }));
+    b7.push(calc({
+      find: "Beam strength", symbol: "F_s",
+      formula: "F_s = \\sigma_d\\,b\\,\\pi\\,y\\,m",
+      substitution: `F_s = ${sigFin} \\times ${num(c.b)} \\times \\pi \\times ${y5(yFin)} \\times ${m}`,
+      result: `F_s = ${fx(c.fs, 2)}`, unit: "N", ref: "Eq. 12.16, p. 208",
+    }));
+    b7.push(compare(
+      "Dynamic check",
+      { name: "Fs (beam strength)", value: fx(c.fs, 2), unit: "N" },
+      c.dynamicSafe ? "≥" : "<",
+      { name: "Fd (dynamic load)", value: fx(c.fd, 2), unit: "N" },
+      c.dynamicSafe, "Satisfied: the gears are safe in dynamic loading.", "Not satisfied: the gears are NOT safe in dynamic loading."
+    ));
+    steps.push({ number: 7, title: titles[7], refs: ["Eq. 12.12(a)", "Table 12.13", "Table 12.12", "Eq. 12.16"], status: status(c.dynamicSafe, "SAFE", "NOT SAFE"), blocks: b7 });
+
+    // ---------------- Step 8 · Wear check ----------------
+    const b8 = [];
+    b8.push(calc({
+      find: "Ratio factor", symbol: "Q",
+      formula: "Q = \\dfrac{2\\,z_2}{z_1 + z_2}",
+      substitution: `Q = \\dfrac{2 \\times ${s2.z2}}{${s2.z1} + ${s2.z2}}`,
+      result: `Q = ${num(c.Q, 4)}`,
+    }));
+    b8.push(calc({
+      find: "Required load-stress factor (from Fw ≥ Fd)", symbol: "K_{\\mathrm{req}}",
+      formula: "K_{\\mathrm{req}} = \\dfrac{F_d}{d_1\\,b\\,Q}",
+      substitution: `K_{\\mathrm{req}} = \\dfrac{${fx(c.fd, 2)}}{${num(c.d1)} \\times ${num(c.b)} \\times ${num(c.Q, 4)}}`,
+      result: `K_{\\mathrm{req}} = ${fx(c.kReq, 4)}`, unit: "MPa",
+    }));
+    if (c.kSource === "table") {
+      b8.push(table("Load-stress factor K from Table 12.16", ["BHN pinion", "BHN gear", "K (MPa)"], [[String(c.kEntry.bhnPinion), String(c.kEntry.bhnGear), String(c.K)]], 0));
+    } else {
+      const fb = { tag: "formula-fallback", tagNote: "K from formula, Table 12.16 not loaded" };
+      b8.push(calc({
+        find: `Surface endurance limit (softer member: ${lower(c.softerMember)}, BHN ${c.bhnEff})`, symbol: "\\sigma_{es}",
+        formula: "\\sigma_{es} = 2.75\\,\\mathrm{BHN} - 70",
+        substitution: `\\sigma_{es} = 2.75 \\times ${c.bhnEff} - 70`,
+        result: `\\sigma_{es} = ${num(c.sigmaEs, 2)}`, unit: "MPa", ...fb,
+      }));
+      if (Math.abs(2.75 * c.bhnEff - 70 - c.sigmaEs) > 1e-9) b8.push(note("assumption", `σes is limited to a minimum of ${num(c.sigmaEs, 2)} MPa.`));
+      b8.push(calc({
+        find: "Load-stress factor", symbol: "K",
+        formula: "K = \\dfrac{\\sigma_{es}^2\\,\\sin\\phi}{1.4}\\left(\\dfrac{1}{E_1} + \\dfrac{1}{E_2}\\right)",
+        substitution: `K = \\dfrac{${num(c.sigmaEs, 2)}^2 \\times \\sin ${c.phiDeg}^\\circ}{1.4}\\left(\\dfrac{1}{${E1}} + \\dfrac{1}{${E2}}\\right)`,
+        result: `K = ${fx(c.K, 4)}`, unit: "MPa", ...fb,
+      }));
+    }
+    b8.push(calc({
+      find: "Wear load capacity", symbol: "F_w",
+      formula: "F_w = d_1\\,b\\,Q\\,K",
+      substitution: `F_w = ${num(c.d1)} \\times ${num(c.b)} \\times ${num(c.Q, 4)} \\times ${fx(c.K, 4)}`,
+      result: `F_w = ${fx(c.fw, 2)}`, unit: "N", ref: "Eq. 12.15(a)",
+    }));
+    b8.push(compare(
+      "Wear check",
+      { name: "K (available)", value: fx(c.K, 4), unit: "MPa" },
+      c.wearSafe ? "≥" : "<",
+      { name: "K (required)", value: fx(c.kReq, 4), unit: "MPa" },
+      c.wearSafe, "Safe in wear (Fw ≥ Fd).", "NOT SAFE in wear: increase the hardness."
+    ));
+    if (c.kSource !== "table") b8.push(note("warning", "Table 12.16 is not loaded, so K was found from the formula."));
+    const h = s9.hardness;
+    if (h) {
+      if (h.tableEntry) {
+        b8.push(selected("Suggested hardness (Table 12.16)", `Pinion BHN ${h.tableEntry.bhnPinion} / Gear BHN ${h.tableEntry.bhnGear}`, `K = ${h.tableEntry.K} ≥ K_req = ${fx(h.kReq, 4)} MPa`));
+      } else {
+        b8.push(calc({
+          find: c.wearSafe ? "Minimum hardness for Fw = Fd" : "Suggested hardness", symbol: "\\mathrm{BHN}",
+          formula: "\\sigma_{es} = \\sqrt{\\dfrac{1.4\\,K_{\\mathrm{req}}}{\\sin\\phi\\left(\\dfrac{1}{E_1} + \\dfrac{1}{E_2}\\right)}}",
+          substitution: `\\sigma_{es} = \\sqrt{\\dfrac{1.4 \\times ${fx(h.kReq, 4)}}{\\sin ${c.phiDeg}^\\circ\\left(\\dfrac{1}{${E1}} + \\dfrac{1}{${E2}}\\right)}}`,
+          work: [
+            `\\sigma_{es} = ${fx(h.sigmaEsReq, 1)}\\,\\mathrm{MPa}`,
+            "\\mathrm{BHN} \\ge \\dfrac{\\sigma_{es} + 70}{2.75}",
+            `\\mathrm{BHN} \\ge \\dfrac{${fx(h.sigmaEsReq, 1)} + 70}{2.75}`,
+            `\\mathrm{BHN} \\ge ${fx((h.sigmaEsReq + 70) / 2.75, 2)}`,
+          ],
+          result: `\\mathrm{BHN} \\ge ${h.bhnReq}`, tag: "formula-fallback", tagNote: "Table 12.16 not loaded",
+        }));
+        b8.push(selected("Suggested surface hardness", `BHN ≥ ${h.bhnReq}`, "Rounded up to the next whole BHN", c.wearSafe ? "ok" : "bad"));
+      }
+    }
+    steps.push({ number: 8, title: titles[8], refs: ["Eq. 12.15(a)", "Table 12.16"], status: status(c.wearSafe, "SAFE", "NOT SAFE"), blocks: b8 });
+
+    // ---------------- Step 9 · Conclusion ----------------
+    const b9 = [selected("Final verdict", s9.allSafe ? "SAFE" : "NOT SAFE", s9.verdictText, s9.allSafe ? "ok" : "bad")];
+    const okTag = (x) => ({ tag: x ? "safe" : "unsafe" });
+    b9.push(table("Check summary", ["Check", "Condition", "Values", "Result"], [
+      ["Static", "σd' ≤ σd", `${fx(c.sigmaDInduced, 2)} MPa vs ${sigFin} MPa`, okTag(c.staticSafe)],
+      ["Dynamic", "Fs ≥ Fd", `${fx(c.fs, 2)} N vs ${fx(c.fd, 2)} N`, okTag(c.dynamicSafe)],
+      ["Wear", "Fw ≥ Fd", `${fx(c.fw, 2)} N vs ${fx(c.fd, 2)} N`, okTag(c.wearSafe)],
+    ]));
+    (s9.warnings || []).forEach((w) => b9.push(note("warning", w)));
+    if (centre) {
+      const aCheck = (m * (s2.z1 + s2.z2)) / 2;
+      const match = Math.abs(aCheck - s2.a) < 1e-6;
+      b9.push(calc({
+        find: "Centre distance check", symbol: "a",
+        formula: "a = \\dfrac{m\\,(z_1 + z_2)}{2}",
+        substitution: `a = \\dfrac{${m} \\times (${s2.z1} + ${s2.z2})}{2}`,
+        result: `a = ${num(aCheck)}`, unit: "mm",
+      }));
+      b9.push(note(match ? "info" : "warning", match ? `Equal to the given centre distance of ${num(s2.a)} mm ✓` : `Not equal to the given centre distance of ${num(s2.a)} mm ✗`));
+    }
+    b9.push(table("Final Recommended Dimensions", ["Quantity", "Value"], [
+      ["Module (m)", `${m} mm`],
+      ["Teeth (z₁ / z₂)", `${s2.z1} / ${s2.z2}`],
+      ["Pitch diameters (d₁ / d₂)", `${num(c.d1)} mm / ${num(c.d2)} mm`],
+      ["Face width (b)", `${num(c.b)} mm`],
+      ["Centre distance (a)", `${fx(c.centerDistance, 1)} mm`],
+      ["Gear speed (n₂)", `${num(s2.n2, 2)} rpm`],
+      ["Velocity factor (Cv)", `${fx(c.cv, 4)} (Eq. ${c.cvSel.eq})`],
+    ]));
+    if (h && (h.asked || !c.wearSafe)) {
+      b9.push(selected(
+        "Suggested surface hardness",
+        h.tableEntry ? `Pinion BHN ${h.tableEntry.bhnPinion} / Gear BHN ${h.tableEntry.bhnGear}` : `BHN ≥ ${h.bhnReq}`,
+        h.tableEntry ? `Table 12.16, K = ${h.tableEntry.K}` : `K_req = ${fx(h.kReq, 4)} MPa, σes = ${fx(h.sigmaEsReq, 1)} MPa`,
+        c.wearSafe ? "ok" : "bad"
+      ));
+    }
+    steps.push({ number: 9, title: "Final Conclusion", refs: [], visual: "after", status: status(s9.allSafe, "SAFE", "NOT SAFE"), blocks: b9 });
+
+    return steps;
   }
 
   const api = {
@@ -1109,6 +1611,7 @@
     TABLE_12_2_MODULES,
     TABLE_12_16,
     selectVelocityFactor,
+    buildSolutionSteps,
     solveQuestionAutonomously,
   };
 
