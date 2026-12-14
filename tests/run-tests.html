@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ForgeAI — Question Reader Tests</title>
+  <style>
+    body { margin: 0; padding: 28px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1016; color: #dbe7f0; }
+    h1 { margin: 0 0 4px; font-size: 1.3rem; }
+    .summary { margin: 0 0 22px; font-weight: 600; }
+    .summary.pass, .tag.pass { color: #62ae80; }
+    .summary.fail, .tag.fail { color: #e2533f; }
+    section { margin: 0 0 22px; padding: 16px 18px; border: 1px solid #22303d; border-radius: 12px; background: #0f1720; }
+    h2 { margin: 0 0 6px; font-size: 1rem; display: flex; gap: 10px; align-items: baseline; }
+    .q { margin: 0 0 12px; color: #8aa4b8; font-size: .85rem; }
+    table { border-collapse: collapse; width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; }
+    th, td { text-align: left; padding: 5px 10px; border-top: 1px solid #1c2731; }
+    th { color: #8aa4b8; font-weight: 600; }
+    .tag { font-weight: 700; }
+    pre { white-space: pre-wrap; color: #e2533f; }
+  </style>
+</head>
+<body>
+  <h1>ForgeAI — Question Reader Tests</h1>
+  <p class="summary" id="summary">Running…</p>
+  <div id="out"></div>
+
+  <script src="../spur-gear-engine.js"></script>
+  <script src="test-questions.js"></script>
+  <script>
+    (function () {
+      var esc = function (v) {
+        return String(typeof v === "string" ? v : JSON.stringify(v))
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      };
+      var results = window.ForgeTests.runAll(window.ForgeAISpurGearEngine);
+      var failed = 0;
+      var total = 0;
+      document.getElementById("out").innerHTML = results.map(function (r) {
+        return '<section><h2><span class="tag ' + (r.pass ? "pass" : "fail") + '">' + (r.pass ? "PASS" : "FAIL") + "</span>" + esc(r.name) + "</h2>" +
+          '<p class="q">' + esc(r.question) + "</p>" +
+          (r.error ? "<pre>" + esc(r.error) + "</pre>" : "") +
+          "<table><tr><th></th><th>Value</th><th>Expected</th><th>Got</th></tr>" +
+          r.rows.map(function (row) {
+            total++;
+            if (!row.pass) failed++;
+            return '<tr><td class="tag ' + (row.pass ? "pass" : "fail") + '">' + (row.pass ? "PASS" : "FAIL") + "</td><td>" + esc(row.label) +
+              "</td><td>" + esc(row.expected) + "</td><td>" + esc(row.actual) + "</td></tr>";
+          }).join("") +
+          "</table></section>";
+      }).join("");
+      var summary = document.getElementById("summary");
+      summary.className = "summary " + (failed ? "fail" : "pass");
+      summary.textContent = failed ? failed + " of " + total + " checks FAILED" : "All " + total + " checks passed (" + results.length + " questions)";
+    })();
+  </script>
+</body>
+</html>
