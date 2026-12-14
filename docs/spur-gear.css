@@ -989,3 +989,63 @@ html[data-theme="light"] .formula-box {
     color: #0f172a !important;
   }
 }
+
+/* ForgeAI visual refinement shared with the main suite. */
+:root {
+  --bg-primary: #080b10;
+  --bg-secondary: #0c1118;
+  --bg-elevated: #101720;
+  --bg-card: #0e151e;
+  --bg-input: #090f16;
+  --bg-code: #090f16;
+  --text-primary: #edf2f7;
+  --text-secondary: #9aa8b8;
+  --text-muted: #718093;
+  --border-subtle: rgba(170,190,210,.12);
+  --border-strong: rgba(94,159,210,.30);
+  --accent-blue: #4387b8;
+  --accent-blue-bright: #8fc4e4;
+  --accent-cyan: #9bcbd4;
+  --shadow-card: 0 18px 42px rgba(0,0,0,.24);
+}
+body { background: var(--bg-primary); letter-spacing: -.01em; }
+.page-ambient { opacity: .22; }
+.ambient-orb { filter: blur(110px); }
+.ambient-orb--blue { background: rgba(61,115,154,.13); }
+.ambient-orb--cyan { background: rgba(81,141,151,.08); }
+.ambient-grid { opacity: .32; }
+.topbar { background: rgba(8,11,16,.9); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
+.brand-mark { background: #172634; color: #a8d7ed; box-shadow: inset 0 0 0 1px rgba(144,193,219,.18); }
+.brand-accent, .text-gradient { background: none; color: #a8cde0; }
+.workspace-container { max-width: 1160px; padding-top: 62px; }
+.prompt-header { text-align: left; max-width: 920px; margin: 0 auto 32px; }
+.kicker { color: #84b5d2; }
+.page-heading { font-size: clamp(2.35rem, 5vw, 3.7rem); letter-spacing: -.055em; }
+.page-sub { max-width: 700px; line-height: 1.7; }
+.input-card, .smart-form-card, .step-card, .kpi-box, .verdict-card { background: #0e151e; border-color: var(--border-subtle); box-shadow: var(--shadow-card); backdrop-filter: none; }
+.input-card, .smart-form-card { border-radius: 18px; padding: 28px; }
+.smart-form-card { border-color: rgba(94,159,210,.24); }
+.question-textarea, .field input, .field select { background: #090f16; border-color: rgba(170,190,210,.15); border-radius: 10px; }
+.question-textarea:focus, .field input:focus, .field select:focus { border-color: rgba(121,177,211,.62); box-shadow: 0 0 0 3px rgba(80,139,177,.13); }
+.btn-tool { background: #121d28; border-color: rgba(135,177,203,.18); color: #b4d0e0; transition: background .18s ease, border-color .18s ease; }
+.btn-tool:hover { transform: none; background: #182735; border-color: rgba(135,177,203,.34); }
+.btn-solve { background: #294d67; border: 1px solid rgba(152,196,224,.28); box-shadow: inset 0 1px rgba(255,255,255,.08), 0 5px 14px rgba(0,0,0,.18); transition: transform .18s ease, background .18s ease; }
+.btn-solve:hover { transform: translateY(-1px); background: #315a76; box-shadow: inset 0 1px rgba(255,255,255,.1), 0 9px 20px rgba(0,0,0,.22); }
+.btn-solve-glow { display: none; }
+.results-heading { letter-spacing: -.045em; }
+.verdict-card { background: rgba(21,55,43,.32); border-color: rgba(89,166,126,.25); }
+.verdict-card.is-unsafe { background: rgba(65,32,34,.32); }
+.kpi-val { color: #a9cee1; }
+.step-card { transition: transform .18s ease, border-color .18s ease; }
+.step-card:hover { transform: translateY(-2px); border-color: rgba(124,177,209,.26); }
+.step-num { background: #172634; border-color: rgba(151,191,214,.16); color: #a9cee1; }
+.formula-box { background: #090f16; border-color: var(--border-subtle); color: #a9cee1; }
+.step-kv, .assumptions-list li { background: rgba(142,166,187,.035); }
+.step-highlight { background: rgba(71,121,151,.09); border-left-color: #5889a7; }
+.footer { background: #0a0f15; }
+:focus-visible { outline: 2px solid #82bbdc; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .workspace-container { padding-top: 38px; }
+  .prompt-header { text-align: left; }
+  .input-card, .smart-form-card { padding: 20px; }
+}
