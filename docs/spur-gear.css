@@ -1124,3 +1124,178 @@ html[data-theme="light"] .formula-box { background: #f1f7fb; }
   .step-ref { width: 100%; }
   .formula-box { font-size: .72rem; }
 }
+
+/* ==========================================================================
+   Pinion & Gear visual panels (gear-visual.js) — Step 1 "Before" / Step 9 "After"
+   ========================================================================== */
+.gv-panel {
+  margin: 0 0 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: var(--bg-code);
+  overflow: hidden;
+}
+.gv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gv-title {
+  font-family: var(--font-mono);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.gv-dims { display: flex; flex-wrap: wrap; gap: 6px; }
+.gv-dim {
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #9be2b7;
+  background: rgba(41, 112, 73, .16);
+  border: 1px solid rgba(98, 174, 128, .35);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .35s ease, transform .35s var(--ease-out);
+  transition-delay: calc(var(--k, 0) * 110ms + 120ms);
+}
+.gv-panel.is-locked .gv-dim { opacity: 1; transform: none; }
+.gv-panel.is-unsafe .gv-dim { color: #ffc19e; background: rgba(139, 67, 41, .2); border-color: rgba(255, 138, 61, .38); }
+
+.gv-stage {
+  position: relative;
+  height: 260px;
+  background-image:
+    linear-gradient(rgba(67, 135, 184, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(67, 135, 184, .07) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.gv-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; }
+
+.gv-pitch { fill: none; stroke: rgba(168, 205, 224, .36); stroke-width: 1; stroke-dasharray: 4 5; }
+.gv-body { fill-rule: evenodd; stroke-width: 1.3; stroke-linejoin: round; }
+.gv-gear--pinion .gv-body { fill: rgba(168, 205, 224, .2); stroke: #a8cde0; }
+.gv-gear--wheel .gv-body { fill: rgba(46, 78, 104, .42); stroke: #5f88a7; }
+.gv-ring { fill: none; stroke: rgba(143, 196, 228, .16); stroke-width: 1; }
+.gv-gear--pinion .gv-ring { display: none; }
+.gv-hub { fill: var(--text-muted); }
+.gv-pitch-label { font-family: var(--font-mono); font-size: 11px; fill: var(--text-secondary); }
+
+.gv-line { stroke: #e2533f; stroke-width: 1.6; stroke-dasharray: 6 5; transition: stroke .4s ease; }
+.gv-panel.is-locked .gv-line { stroke: #62ae80; stroke-dasharray: none; }
+.gv-panel.is-locked.is-unsafe .gv-line { stroke: #ff8a3d; }
+
+.gv-flash { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.gv-flash.is-on { animation: gv-flash .9s ease-out; }
+@keyframes gv-flash {
+  0% { opacity: 0; transform: scale(.3); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+
+.gv-badge {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .03em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: #ffb3a6;
+  background: rgba(60, 20, 16, .82);
+  border: 1px solid rgba(226, 83, 63, .6);
+  pointer-events: none;
+}
+.gv-panel.is-locked .gv-badge { color: #b6f0cb; background: rgba(18, 48, 34, .88); border-color: rgba(98, 174, 128, .65); }
+.gv-panel.is-locked.is-unsafe .gv-badge { color: #ffd2b3; background: rgba(64, 32, 12, .88); border-color: rgba(255, 138, 61, .65); }
+.gv-badge.is-stamp { animation: gv-stamp .55s var(--ease-out); }
+@keyframes gv-stamp {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.7) rotate(-4deg); }
+  60% { opacity: 1; transform: translateX(-50%) scale(.94) rotate(0deg); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+.gv-label {
+  position: absolute;
+  bottom: 8px;
+  max-width: calc(50% - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  font-size: .72rem;
+  line-height: 1.3;
+  background: rgba(8, 11, 16, .78);
+  border: 1px solid var(--border-subtle);
+  pointer-events: auto;
+}
+.gv-label--pinion { left: 10px; }
+.gv-label--gear { right: 10px; align-items: flex-end; text-align: right; }
+.gv-label b {
+  max-width: 100%;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gv-label span { font-family: var(--font-mono); color: var(--accent-blue-bright); }
+
+html[data-theme="light"] .gv-panel { background: #f1f7fb; }
+html[data-theme="light"] .gv-gear--pinion .gv-body { fill: rgba(67, 135, 184, .14); stroke: #4387b8; }
+html[data-theme="light"] .gv-gear--wheel .gv-body { fill: rgba(44, 74, 99, .12); stroke: #2f5675; }
+html[data-theme="light"] .gv-pitch { stroke: rgba(67, 135, 184, .5); }
+html[data-theme="light"] .gv-label { background: rgba(255, 255, 255, .9); }
+html[data-theme="light"] .gv-label span { color: #2f6a93; }
+html[data-theme="light"] .gv-badge { color: #b3321f; background: rgba(255, 240, 237, .95); }
+html[data-theme="light"] .gv-panel.is-locked .gv-badge { color: #23764a; background: rgba(236, 249, 241, .95); }
+html[data-theme="light"] .gv-panel.is-locked.is-unsafe .gv-badge { color: #b4520f; background: rgba(255, 243, 232, .95); }
+html[data-theme="light"] .gv-dim { color: #23764a; background: rgba(98, 174, 128, .12); }
+html[data-theme="light"] .gv-panel.is-unsafe .gv-dim { color: #b4520f; background: rgba(255, 138, 61, .1); }
+
+@media (max-width: 640px) {
+  .gv-stage { height: 200px; }
+  .gv-head { padding: 8px 10px; }
+  .gv-title { font-size: .64rem; }
+  .gv-dim { font-size: .62rem; padding: 2px 6px; }
+  .gv-badge { font-size: .6rem; padding: 4px 8px; top: 7px; }
+  .gv-label { font-size: .62rem; padding: 4px 7px; bottom: 6px; }
+  .gv-label--pinion { left: 6px; }
+  .gv-label--gear { right: 6px; }
+  .gv-pitch-label { font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-dim, .gv-line { transition: none; }
+  .gv-flash.is-on, .gv-badge.is-stamp { animation: none; }
+}
+
+@media print {
+  .gv-panel { background: #ffffff !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+  .gv-stage { background-image: none; }
+  .gv-flash { display: none; }
+  .gv-badge.is-stamp { animation: none; }
+  .gv-dim { opacity: 1 !important; transform: none !important; transition: none !important; color: #23764a !important; background: #ffffff !important; }
+  .gv-gear--pinion .gv-body { fill: rgba(67, 135, 184, .14); stroke: #2f6a93; }
+  .gv-gear--wheel .gv-body { fill: rgba(44, 74, 99, .1); stroke: #2f5675; }
+  .gv-pitch { stroke: rgba(47, 106, 147, .55); }
+  .gv-pitch-label, .gv-title { fill: #334155; color: #334155; }
+  .gv-label { background: #ffffff !important; }
+  .gv-label b { color: #0f172a; }
+  .gv-label span { color: #2f6a93; }
+  .gv-badge { color: #b3321f; background: #ffffff; }
+  .gv-panel.is-locked .gv-badge { color: #23764a; background: #ffffff; }
+  .gv-panel.is-locked.is-unsafe .gv-badge { color: #b4520f; background: #ffffff; }
+}

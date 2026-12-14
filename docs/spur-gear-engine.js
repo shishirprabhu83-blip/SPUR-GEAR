@@ -356,7 +356,10 @@
 
     // Check for explicit σd values in MPa / MN/m²
     const pinionSigmaMatch = text.match(/pinion[^.\n;]*?(?:allowable\s+(?:static\s+)?stress|σd1?|sigma_d1?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i);
-    const gearSigmaMatch = text.match(/(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))[^.\n;]*?(?:allowable\s+(?:static\s+)?stress|σd2?|sigma_d2?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i);
+    const gearSigmaMatch =
+      text.match(/(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))[^.\n;]*?(?:allowable\s+(?:static\s+)?stress|σd2?|sigma_d2?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i) ||
+      // "... allowable static stress for the gear is 50 MPa" (stress named before the gear)
+      text.match(/(?:allowable\s+(?:static\s+)?stress|σd\s*2?|sigma_d2?)\s+(?:for|of|on|in)\s+(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))\s*(?:is|=|:|as)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i);
 
     if (!pinionMat) {
       pinionMat = { ...getMaterialById(DEFAULT_PINION_MAT_ID) };

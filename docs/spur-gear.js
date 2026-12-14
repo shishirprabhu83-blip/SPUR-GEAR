@@ -9,7 +9,7 @@
   const Engine = window.ForgeAISpurGearEngine;
 
   const EXAMPLE_QUESTIONS = [
-    "A spur gear arrangement has a pinion made of cast steel rotating at 900 rpm. The pinion drives a cast iron gear running at 150 rpm. The teeth are of 20° stub involute profile. The maximum power to be transmitted is 25 kW. The pinion has 16 teeth with allowable static stress of 103 MPa and the gear has allowable static stress of 50 MPa.",
+    "A spur gear arrangement has a pinion made of cast steel rotating at 900 rpm. The pinion drives a cast iron gear running at 150 rpm. The teeth have a 20° stub involute profile, and the maximum power to be transmitted is 25 kW. The pinion has 16 teeth with an allowable static stress of 103 MPa, and the allowable static stress for the gear is 50 MPa. Design the pair of spur gears. Determine the module based on static strength and check the gears for dynamic and wear loads.",
     "Design a pair of 20° full-depth spur gears to transmit 15 kW at 1440 rpm of the pinion. The gear ratio is 3:1 and the pinion has 18 teeth. The pinion is made of Steel C45 untreated and the gear is made of Cast steel 0.20%C heat treated. Assume medium shocks for 10 hours per day service and carefully cut gears.",
     "A spur gear drive transmits 10 kW at 1000 rpm of the pinion. The pinion has 20 teeth and the velocity ratio is 3. Both pinion and gear are made of Alloy steel case hardened. Assume steady load for 8 hours/day and precision ground gears.",
   ];
@@ -179,6 +179,7 @@
           </div>
           <span class="step-ref">Extracted from Question</span>
         </div>
+        <div class="gv-panel" data-gv="before"></div>
         <div class="step-kv-grid">
           ${s1
             .map(
@@ -394,6 +395,7 @@
           </div>
           <span class="check-chip ${s9.allSafe ? "is-pass" : "is-fail"}">${s9.allSafe ? "SAFE" : "NOT SAFE"}</span>
         </div>
+        <div class="gv-panel" data-gv="after"></div>
         <div class="step-highlight">
           <strong>${s9.verdictText}</strong>
         </div>
@@ -421,6 +423,7 @@
     ].join("");
 
     resultsSection.hidden = false;
+    if (window.ForgeGearVisual) window.ForgeGearVisual.mount(stepsGrid, res);
     if (window.ForgeFX) window.ForgeFX.animateResults(resultsSection);
     resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
   }
