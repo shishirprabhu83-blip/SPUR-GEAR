@@ -43,28 +43,47 @@
     1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32, 40, 50,
   ];
 
-  // Table 12.13 — Tooth Error 'e' (mm) vs Module (mm)
-  const TOOTH_ERROR_TABLE = {
-    ordinary: [ // Class I / Ordinary cut
-      [1, 0.045], [2, 0.050], [3, 0.056], [4, 0.064], [5, 0.072], [6, 0.080],
-      [8, 0.090], [10, 0.100], [12, 0.112], [16, 0.125], [20, 0.140], [25, 0.160],
-    ],
-    carefully_cut: [ // Class II / Carefully cut
-      [1, 0.020], [2, 0.025], [3, 0.028], [4, 0.032], [5, 0.036], [6, 0.040],
-      [8, 0.045], [10, 0.050], [12, 0.056], [16, 0.064], [20, 0.072], [25, 0.080],
-    ],
-    precision: [ // Class III / Precision
-      [1, 0.010], [2, 0.0125], [3, 0.014], [4, 0.016], [5, 0.018], [6, 0.020],
-      [8, 0.022], [10, 0.025], [12, 0.028], [16, 0.032], [20, 0.036], [25, 0.040],
-    ],
-  };
+  // Table 12.13 (p. 237) — Maximum probable error in action between gears, e (mm).
+  // Class II (accurate / carefully cut gears) ONLY: [module m (mm), e (mm)]
+  const TABLE_12_13_ERROR_CLASS_II = [
+    [4, 0.0254], [5, 0.0277], [6, 0.0316], [7, 0.0353], [8, 0.0386],
+    [10, 0.0445], [12, 0.0492], [15, 0.0537], [20, 0.0580], [25, 0.0607],
+  ];
 
-  // Table 12.12 — Dynamic Factor C (N/mm) for 20° full-depth
-  const DYNAMIC_FACTOR_C_TABLE = {
-    "cast_iron|cast_iron": [[0.0125, 71.5], [0.025, 143.0], [0.050, 286.0], [0.075, 429.0], [0.100, 572.0]],
-    "cast_iron|steel":     [[0.0125, 95.5], [0.025, 191.0], [0.050, 381.0], [0.075, 572.0], [0.100, 763.0]],
-    "steel|steel":         [[0.0125, 143.0], [0.025, 286.0], [0.050, 572.0], [0.075, 858.0], [0.100, 1144.0]],
+  // Table 12.12 (p. 236) — Values of the dynamic factor C (N/mm)
+  const TABLE_12_12_ERRORS = [0.01, 0.02, 0.03, 0.04, 0.06, 0.08, 0.10, 0.12, 0.15];
+  const TABLE_12_12_C = {
+    full_14_5: {
+      label: "14½° full depth", k: 0.107,
+      rows: {
+        "cast_iron|cast_iron": [55.2, 110.4, 165.6, 220.9, 331.3, 441.7, 552.1, 662.5, 828.2],
+        "cast_iron|steel":     [75.8, 151.6, 227.4, 303.2, 454.8, 606.4, 758.1, 909.7, 1137.1],
+        "steel|steel":         [110.3, 220.6, 330.9, 441.3, 662.0, 882.6, 1103.2, 1323.9, 1654.9],
+      },
+    },
+    full_20: {
+      label: "20° full depth", k: 0.111,
+      rows: {
+        "cast_iron|cast_iron": [57.3, 114.5, 171.8, 229.1, 343.6, 458.2, 572.7, 687.3, 859.1],
+        "cast_iron|steel":     [78.6, 157.3, 235.9, 314.6, 471.9, 629.2, 786.5, 943.8, 1180.0],
+        "steel|steel":         [114.4, 228.9, 343.3, 457.8, 686.7, 915.6, 1144.4, 1373.3, 1716.7],
+      },
+    },
+    stub_20: {
+      label: "20° stub", k: 0.115,
+      rows: {
+        "cast_iron|cast_iron": [59.3, 118.7, 178.0, 237.3, 356.0, 474.6, 593.3, 712.0, 890.0],
+        "cast_iron|steel":     [81.4, 162.8, 244.2, 325.6, 488.4, 651.2, 814.0, 976.7, 1221.0],
+        "steel|steel":         [118.7, 237.3, 356.0, 474.6, 712.0, 949.3, 1186.6, 1423.9, 1780.0],
+      },
+    },
   };
+  const TABLE_12_12_PAIR_LABELS = {
+    "cast_iron|cast_iron": "Cast iron & Cast iron",
+    "cast_iron|steel": "Cast iron & Steel",
+    "steel|steel": "Steel & Steel",
+  };
+  const MATERIAL_GROUP_LABELS = { steel: "Steel", cast_iron: "Cast iron", bronze: "Bronze" };
 
   const DEFAULT_POWER_KW = 10;
   const DEFAULT_PINION_RPM = 1440;
@@ -124,18 +143,74 @@
     return { cv: 6.1 / (6.1 + v), formulaText: "6.10 / (6.10 + v)", desc: "Very accurately cut & ground (6–20 m/s)" };
   }
 
-  function interpolateToothError(moduleMm, quality) {
-    const table = TOOTH_ERROR_TABLE[quality] || TOOTH_ERROR_TABLE.carefully_cut;
-    return linearInterpolate(moduleMm, table);
+  // Error e from Table 12.13 (Class II) for the final standard module.
+  // Exact row → read directly; between rows → linear interpolation; outside 4–25 mm → end row.
+  function lookupToothError(moduleMm) {
+    const T = TABLE_12_13_ERROR_CLASS_II;
+    const base = { table: "12.13", page: 237, gearClass: "Class II", module: moduleMm, note: null };
+    const first = T[0];
+    const last = T[T.length - 1];
+    if (moduleMm <= first[0] || moduleMm >= last[0]) {
+      const row = moduleMm <= first[0] ? first : last;
+      let note = null;
+      if (moduleMm < first[0]) note = `m < ${first[0]} mm, e taken at m = ${first[0]} mm`;
+      if (moduleMm > last[0]) note = `m > ${last[0]} mm, e taken at m = ${last[0]} mm`;
+      return { ...base, e: row[1], interpolated: false, m1: row[0], m2: row[0], e1Row: row[1], e2Row: row[1], note };
+    }
+    for (let i = 0; i < T.length; i++) {
+      if (T[i][0] === moduleMm) {
+        return { ...base, e: T[i][1], interpolated: false, m1: T[i][0], m2: T[i][0], e1Row: T[i][1], e2Row: T[i][1] };
+      }
+    }
+    for (let i = 0; i < T.length - 1; i++) {
+      const [m1, e1Row] = T[i];
+      const [m2, e2Row] = T[i + 1];
+      if (moduleMm > m1 && moduleMm < m2) {
+        const e = e1Row + ((e2Row - e1Row) * (moduleMm - m1)) / (m2 - m1);
+        return { ...base, e, interpolated: true, m1, m2, e1Row, e2Row };
+      }
+    }
+    return { ...base, e: last[1], interpolated: false, m1: last[0], m2: last[0], e1Row: last[1], e2Row: last[1] };
   }
 
-  function calculateDynamicFactorC(errorMm, mat1, mat2) {
+  // Dynamic factor C from Table 12.12 by linear interpolation between the two bracketing
+  // error columns: C = C1 + (C2 − C1)(e − e1)/(e2 − e1).
+  // Pairs not in the table (e.g. bronze): C = k·e / (1/E1 + 1/E2).
+  function lookupDynamicFactorC(errorMm, mat1, mat2, toothProfile) {
+    const prof = TABLE_12_12_C[toothProfile] || TABLE_12_12_C.full_20;
     const pairKey = [mat1.category, mat2.category].sort().join("|");
-    if (DYNAMIC_FACTOR_C_TABLE[pairKey]) {
-      return linearInterpolate(errorMm, DYNAMIC_FACTOR_C_TABLE[pairKey]);
+    const values = prof.rows[pairKey];
+    const base = { table: "12.12", page: 236, profileLabel: prof.label, e: errorMm };
+
+    if (!values) {
+      const g1 = MATERIAL_GROUP_LABELS[mat1.category] || mat1.name;
+      const g2 = MATERIAL_GROUP_LABELS[mat2.category] || mat2.name;
+      const C = (prof.k * errorMm) / (1 / mat1.E + 1 / mat2.E);
+      return {
+        ...base, method: "formula", row: `${g1} & ${g2}, ${prof.label}`,
+        k: prof.k, E1: mat1.E, E2: mat2.E, C, interpolated: false,
+        e1: null, e2: null, C1: null, C2: null,
+      };
     }
-    const compliance = 1 / mat1.E + 1 / mat2.E;
-    return (0.111 * errorMm) / compliance;
+
+    const X = TABLE_12_12_ERRORS;
+    const row = `${TABLE_12_12_PAIR_LABELS[pairKey]}, ${prof.label}`;
+    const exact = X.findIndex((x) => Math.abs(x - errorMm) < 1e-12);
+    if (exact !== -1) {
+      return {
+        ...base, method: "table", row, e1: X[exact], e2: X[exact],
+        C1: values[exact], C2: values[exact], C: values[exact], interpolated: false,
+      };
+    }
+    // Bracketing columns e1 ≤ e ≤ e2 (end segment is used if e lies outside 0.01–0.15)
+    let i = 0;
+    while (i < X.length - 2 && errorMm > X[i + 1]) i++;
+    const e1 = X[i];
+    const e2 = X[i + 1];
+    const C1 = values[i];
+    const C2 = values[i + 1];
+    const C = C1 + ((C2 - C1) * (errorMm - e1)) / (e2 - e1);
+    return { ...base, method: "table", row, e1, e2, C1, C2, C, interpolated: true };
   }
 
   function calculateWearStressFactorK(mat1, mat2) {
@@ -158,7 +233,7 @@
   function evaluateModule(moduleMm, params) {
     const {
       powerKw, pinionRpm, z1, z2, pinionMat, gearMat,
-      governingSigmaD, governingY, governingLewisY, cs, quality, faceWidthFactor,
+      governingSigmaD, governingY, governingLewisY, cs, quality, faceWidthFactor, toothProfile,
     } = params;
 
     const b = faceWidthFactor * moduleMm;
@@ -174,8 +249,10 @@
     const staticSafe = sigmaDInduced <= governingSigmaD;
 
     // Step 7: Buckingham Dynamic Load & Beam Strength Fs
-    const e = interpolateToothError(moduleMm, "carefully_cut"); // Class II error from Table 12.13
-    const C = calculateDynamicFactorC(e, pinionMat, gearMat);
+    const errorLookup = lookupToothError(moduleMm); // Table 12.13, Class II
+    const e = errorLookup.e;
+    const cLookup = lookupDynamicFactorC(e, pinionMat, gearMat, toothProfile); // Table 12.12
+    const C = cLookup.C;
     const cbPlusFt = C * b + ft;
     const kv = BUCKINGHAM_K3 * v;
     const fd = ft + (kv * cbPlusFt) / (kv + Math.sqrt(cbPlusFt));
@@ -191,7 +268,7 @@
     return {
       moduleMm, b, d1, d2, centerDistance, v, cv: barth.cv, ft,
       sigmaDInduced, staticSafe,
-      e, C, fd, fs, dynamicSafe,
+      e, C, errorLookup, cLookup, kv, cb: C * b, fd, fs, dynamicSafe,
       Q, K: wearProps.K, sigmaEs: wearProps.sigmaEs, bhnEff: wearProps.bhnEff, fw, wearSafe,
       allSafe: staticSafe && dynamicSafe && wearSafe,
     };
@@ -357,7 +434,7 @@
     // Check for explicit σd values in MPa / MN/m²
     const pinionSigmaMatch = text.match(/pinion[^.\n;]*?(?:allowable\s+(?:static\s+)?stress|σd1?|sigma_d1?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i);
     const gearSigmaMatch =
-      text.match(/(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))[^.\n;]*?(?:allowable\s+(?:static\s+)?stress|σd2?|sigma_d2?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i) ||
+      text.match(/(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))(?:[^.\n;]|\.(?=\d))*?(?:allowable\s+(?:static\s+)?stress|σd2?|sigma_d2?)\s*(?:of|is|=)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i) ||
       // "... allowable static stress for the gear is 50 MPa" (stress named before the gear)
       text.match(/(?:allowable\s+(?:static\s+)?stress|σd\s*2?|sigma_d2?)\s+(?:for|of|on|in)\s+(?:the\s+)?(?:driven\s+)?gear\b(?!\s+(?:ratio|arrangement|pair|drive|train))\s*(?:is|=|:|as)?\s*(\d+(?:\.\d+)?)\s*(?:MPa|MN\/m²|MN\/m2|N\/mm²|N\/mm2)/i);
 
@@ -500,9 +577,16 @@
       cs: service.cs,
       quality: p.quality,
       faceWidthFactor: p.faceWidthFactor,
+      toothProfile: p.toothProfile,
     };
 
     const checks = evaluateModule(initialStdModule, evalParams);
+    if (checks.cLookup.method === "formula") {
+      const cl = checks.cLookup;
+      parsed.assumptions.push(
+        `Table 12.12 has no row for ${cl.row.split(",")[0]} → dynamic factor C = k·e / (1/E₁ + 1/E₂) with k = ${cl.k} (${cl.profileLabel}), E₁ = ${cl.E1} N/mm², E₂ = ${cl.E2} N/mm².`
+      );
+    }
 
     // Step 9: Verdict & next safe standard module
     let nextSafeModule = null;

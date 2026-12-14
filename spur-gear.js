@@ -50,6 +50,109 @@
     });
   }
 
+  // Plain number for notebook working: rounded, trailing zeros dropped (0.0277, 228.9, 11440).
+  function num(n, digits = 4) {
+    return String(Number(Number(n).toFixed(digits)));
+  }
+
+  // Step 7 working in notebook order, built only from the result object:
+  // e from Table 12.13 (Class II) → C from Table 12.12 by interpolation → Buckingham Fd → Fs.
+  function step7Working(res) {
+    const c = res.checks;
+    const s3 = res.step3_weakest;
+    const el = c.errorLookup;
+    const cl = c.cLookup;
+    const k3 = num(c.kv / c.v, 2);
+    const eTxt = num(el.e, 4);
+
+    let eLine;
+    if (el.note) {
+      eLine = `${el.note} → e = ${eTxt} mm`;
+    } else if (el.interpolated) {
+      eLine = `m = ${el.module} mm lies between ${el.m1} mm (e = ${num(el.e1Row)}) and ${el.m2} mm (e = ${num(el.e2Row)}) → e = ${num(el.e1Row)} + (${num(el.e2Row)} − ${num(el.e1Row)}) × (${el.module} − ${el.m1}) / (${el.m2} − ${el.m1}) = ${eTxt} mm`;
+    } else {
+      eLine = `for m = ${el.module} mm → e = ${eTxt} mm`;
+    }
+
+    let cHead;
+    let cRows = null;
+    let interp = [];
+    if (cl.method === "formula") {
+      cHead = `Dynamic factor C: ${cl.row} is not in Table ${cl.table} (p. ${cl.page}), so C = k·e / (1/E₁ + 1/E₂)`;
+      interp = [`C = ${cl.k} × ${eTxt} / (1/${cl.E1} + 1/${cl.E2})`];
+    } else {
+      cHead = `Dynamic factor C from Table ${cl.table} (p. ${cl.page}), ${cl.row}`;
+      if (cl.interpolated) {
+        const slope = (cl.C2 - cl.C1) / (cl.e2 - cl.e1);
+        const de = cl.e - cl.e1;
+        cRows = [[num(cl.e1), num(cl.C1, 2)], [eTxt, "?"], [num(cl.e2), num(cl.C2, 2)]];
+        interp = [
+          `(${num(cl.C2, 2)} − ${num(cl.C1, 2)}) / (${num(cl.e2)} − ${num(cl.e1)}) = (C − ${num(cl.C1, 2)}) / (${eTxt} − ${num(cl.e1)})`,
+          `${num(slope, 2)} = (C − ${num(cl.C1, 2)}) / ${num(de, 5)}`,
+          `C = ${num(cl.C1, 2)} + ${(slope * de).toFixed(2)}`,
+        ];
+      } else {
+        cRows = [[num(cl.e1), num(cl.C1, 2)]];
+      }
+    }
+
+    const vS = c.v.toFixed(2);
+    const ftS = c.ft.toFixed(2);
+    const cS = c.C.toFixed(2);
+    const cbFt = c.cb + c.ft;
+    return {
+      title: "Now check for dynamic loading (Eq. 12.12a, p. 207)",
+      formula: "Fd = Ft + Fi = Ft + K₃·v(Cb + Ft) / (K₃·v + √(Cb + Ft))",
+      known: [
+        ["K₃", k3],
+        ["v", `${vS} m/s`],
+        ["Ft", `${ftS} N`],
+        ["b", `${c.b} mm`],
+        ["Cb", "?"],
+      ],
+      eHead: `Error e from Table ${el.table} (p. ${el.page}), ${el.gearClass} carefully cut gears:`,
+      eLine,
+      cHead,
+      cRows,
+      interpNote: cl.interpolated ? "Using interpolation method:" : (cl.method === "formula" ? "" : `e = ${eTxt} is a column of the table → C taken directly.`),
+      interp,
+      cBox: `C = ${cS} N/mm`,
+      fdLines: [
+        `Fd = ${ftS} + (${k3} × ${vS})(${cS} × ${c.b} + ${ftS}) / [(${k3} × ${vS}) + √(${cS} × ${c.b} + ${ftS})]`,
+        `   = ${ftS} + (${c.kv.toFixed(2)} × ${cbFt.toFixed(2)}) / (${c.kv.toFixed(2)} + ${Math.sqrt(cbFt).toFixed(2)})`,
+        `   = ${ftS} + ${(c.fd - c.ft).toFixed(2)} = ${c.fd.toFixed(2)} N`,
+      ],
+      fsLine: `Fs = σd·b·π·y·m = ${s3.governingMat.sigmaD} × ${c.b} × π × ${s3.governingLewis.y.toFixed(4)} × ${c.moduleMm} = ${c.fs.toFixed(2)} N`,
+      verdict: c.dynamicSafe ? "Fs ≥ Fd → Safe" : "Fs < Fd → Not safe",
+    };
+  }
+
+  // Step 7 notebook working as HTML (existing formula-box / step-kv / step-highlight styles).
+  function renderStep7Working(res) {
+    const w = step7Working(res);
+    const cell = 'style="padding:2px 18px 2px 0;text-align:left"';
+    const cTable = w.cRows
+      ? `<table style="border-collapse:collapse;margin:6px 0 4px;font:inherit;color:inherit">
+          <tr><th ${cell}>e</th><th ${cell}>C</th></tr>
+          ${w.cRows.map(([e, cv]) => `<tr><td ${cell}>${e}</td><td ${cell}>${cv}</td></tr>`).join("")}
+        </table>`
+      : "";
+    return `
+        <div class="formula-box">${w.title}<br>${w.formula}</div>
+        <div class="step-kv-grid" style="margin-bottom:14px">
+          ${w.known.map(([k, v]) => `
+          <div class="step-kv">
+            <div class="step-kv-label">${k}</div>
+            <div class="step-kv-value">${v}</div>
+          </div>`).join("")}
+        </div>
+        <div class="formula-box">${w.eHead}<br>${w.eLine}</div>
+        <div class="formula-box">${w.cHead}${cTable}${w.interpNote ? `<br>${w.interpNote}` : ""}${w.interp.map((l) => `<br>${l}`).join("")}</div>
+        <div class="step-highlight"><strong>[ ${w.cBox} ]</strong></div>
+        <div class="formula-box">${w.fdLines.join("<br>")}</div>
+        <div class="formula-box">Beam strength ${w.fsLine}<br>${w.verdict}</div>`;
+  }
+
   function buildPlainTextReport(res) {
     const s1 = res.step1_given;
     const s2 = res.step2_velocityRatio;
@@ -58,6 +161,7 @@
     const s5 = res.step5_moduleCalc;
     const c = res.checks;
     const s9 = res.step9_conclusion;
+    const w7 = step7Working(res);
 
     return [
       "======================================================================",
@@ -97,10 +201,19 @@
       `  Allowable stress sigma_d = ${s3.governingMat.sigmaD} MPa -> ${c.staticSafe ? "Condition satisfied (sigma_d' <= sigma_d)" : "Not satisfied (sigma_d' > sigma_d)"}`,
       "",
       "Step 7: Check for Dynamic Loading (Buckingham's Equation, Eq. 12.12)",
-      `  K3 = 20.67, e = ${c.e.toFixed(4)} mm (Table 12.13, Class II), C = ${c.C.toFixed(2)} N/mm (Table 12.12)`,
-      `  Fd = Ft + [K3*v*(C*b + Ft)] / [K3*v + sqrt(C*b + Ft)] = ${c.fd.toFixed(2)} N`,
-      `  Beam strength Fs = sigma_d * b * pi * y * m = ${c.fs.toFixed(2)} N`,
-      `  Fs >= Fd -> ${c.dynamicSafe ? "SAFE under dynamic loading" : "NOT SAFE under dynamic loading"}`,
+      `  ${w7.title}`,
+      `  ${w7.formula}`,
+      `  Known: ${w7.known.map(([k, v]) => `${k} = ${v}`).join(", ")}`,
+      `  ${w7.eHead}`,
+      `    ${w7.eLine}`,
+      `  ${w7.cHead}`,
+      ...(w7.cRows ? ["      e        C", ...w7.cRows.map(([e, cv]) => `    ${e.padEnd(8)}  ${cv}`)] : []),
+      ...(w7.interpNote ? [`  ${w7.interpNote}`] : []),
+      ...w7.interp.map((l) => `    ${l}`),
+      `    [ ${w7.cBox} ]`,
+      ...w7.fdLines.map((l) => `  ${l}`),
+      `  Beam strength ${w7.fsLine}`,
+      `  ${w7.verdict} -> ${c.dynamicSafe ? "SAFE under dynamic loading" : "NOT SAFE under dynamic loading"}`,
       "",
       "Step 8: Check for Wear Loading (Eq. 12.15a & Table 12.16)",
       `  Q = 2*z2 / (z1 + z2) = ${c.Q.toFixed(4)}, K = ${c.K.toFixed(4)} MPa`,
@@ -337,7 +450,7 @@
           </div>
           <span class="check-chip ${c.dynamicSafe ? "is-pass" : "is-fail"}">${c.dynamicSafe ? "SAFE" : "NOT SAFE"}</span>
         </div>
-        <div class="formula-box">Fd = Fₜ + [K₃·v·(C·b + Fₜ)] / [K₃·v + √(C·b + Fₜ)]   (K₃ = 20.67, e = ${c.e.toFixed(4)} mm [Table 12.13], C = ${fmt(c.C, 2)} N/mm [Table 12.12])</div>
+        ${renderStep7Working(res)}
         <div class="step-kv-grid">
           <div class="step-kv">
             <div class="step-kv-label">Dynamic Load (Fd)</div>
