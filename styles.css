@@ -1614,3 +1614,65 @@ html[data-theme="light"] .hero-bg-img {
     scroll-behavior: auto !important;
   }
 }
+
+/* ForgeAI visual refinement: restrained surfaces, clearer hierarchy, quieter motion. */
+:root {
+  --bg-primary: #080b10;
+  --bg-secondary: #0c1118;
+  --bg-elevated: #101720;
+  --bg-card: #0e151e;
+  --bg-card-hover: #131d28;
+  --text-primary: #edf2f7;
+  --text-secondary: #9aa8b8;
+  --text-muted: #718093;
+  --border-subtle: rgba(170, 190, 210, .12);
+  --border-strong: rgba(94, 159, 210, .34);
+  --accent-blue: #4387b8;
+  --accent-blue-bright: #75b7e6;
+  --accent-cyan: #8cc9d4;
+  --shadow-card: 0 18px 42px rgba(0,0,0,.24);
+}
+body { background: var(--bg-primary); letter-spacing: -.01em; }
+.navbar { background: rgba(8,11,16,.86); border-color: var(--border-subtle); box-shadow: 0 8px 28px rgba(0,0,0,.12); }
+.navbar.is-scrolled { background: rgba(8,11,16,.94); }
+.brand-mark { background: #172634; color: #a8d7ed; box-shadow: inset 0 0 0 1px rgba(144,193,219,.18); }
+.brand-accent, .title-gradient { background: none; color: #a8cde0; }
+.hero { min-height: 760px; min-height: min(850px, 100svh); }
+.hero-bg-img { filter: saturate(.48) brightness(.43); transform: scale(1.015); }
+.hero-overlay { background: linear-gradient(90deg, rgba(8,11,16,.83), rgba(8,11,16,.46) 58%, rgba(8,11,16,.68)), linear-gradient(0deg, #080b10 0%, transparent 35%, rgba(8,11,16,.18)); }
+.hero-ambient-glow, .hero-grid-overlay, .title-underline, .underline-glow, .btn-glow { display: none; }
+.hero-content { max-width: 920px; align-items: flex-start; text-align: left; padding-top: 112px; }
+.hero-logo-wrap { align-items: flex-start; }
+.hero-eyebrow { border-radius: 6px; background: rgba(11,19,27,.68); border-color: rgba(177,207,226,.19); color: #bdcbd6; letter-spacing: .035em; }
+.status-dot { background: #73b89a; box-shadow: none; }
+.hero-title { font-size: clamp(4rem, 9vw, 7rem); letter-spacing: -.075em; }
+.hero-subtitle { max-width: 620px; font-size: clamp(1.35rem, 3vw, 2rem); line-height: 1.2; letter-spacing: -.045em; }
+.hero-description { max-width: 550px; color: #abb7c3; }
+.btn-primary, .btn-bot-open { color: #f5f8fa; background: #294d67; border: 1px solid rgba(152,196,224,.28); box-shadow: inset 0 1px rgba(255,255,255,.08), 0 5px 14px rgba(0,0,0,.18); }
+.btn-primary:hover, .btn-bot-open:hover { background: #315a76; box-shadow: inset 0 1px rgba(255,255,255,.1), 0 9px 20px rgba(0,0,0,.22); transform: translateY(-1px); }
+.link-secondary { color: #c0cbd4; }
+.hero-metrics { border: 0; border-top: 1px solid rgba(218,231,241,.17); border-radius: 0; background: transparent; padding: 18px 0 0; backdrop-filter: none; }
+.metric-value { color: #d9e4eb; }
+.section { padding-top: 104px; padding-bottom: 104px; }
+.section-kicker { color: #84b5d2; }
+.section-title, .arch-title, .credits-title { letter-spacing: -.045em; }
+.bot-card, .architecture-panel, .credits-card, .modal-dialog { background: #0e151e; border-color: rgba(170,190,210,.12); box-shadow: var(--shadow-card); backdrop-filter: none; }
+.bot-card::before, .bot-card.is-active-bot::after { display: none; }
+.bot-card { transition: transform .2s ease, border-color .2s ease, background .2s ease; }
+.bot-card:hover { transform: translateY(-3px); border-color: rgba(124,177,209,.32); background: #111a24; box-shadow: 0 22px 42px rgba(0,0,0,.3); }
+.bot-icon-box { background: #172634; border-color: rgba(151,191,214,.14); color: #a9cee1; box-shadow: none; }
+.architecture-panel { border-radius: 18px; }
+.code-window { background: #0a1017; border-color: var(--border-subtle); box-shadow: none; }
+.credits-card { border-radius: 18px; }
+.credits-block, .guide-card { background: #0a1119; border-color: var(--border-subtle); }
+.theme-toggle, .row-nav-btn, .filter-pill { border-color: var(--border-subtle); }
+:focus-visible { outline: 2px solid #82bbdc; outline-offset: 3px; }
+@media (max-width: 720px) {
+  .hero { min-height: 720px; }
+  .hero-content { align-items: center; text-align: center; padding-top: 100px; }
+  .hero-logo-wrap { align-items: center; }
+  .hero-description { margin-inline: auto; }
+  .hero-actions { justify-content: center; }
+  .hero-metrics { justify-content: center; flex-wrap: wrap; }
+  .section { padding-top: 76px; padding-bottom: 76px; }
+}
