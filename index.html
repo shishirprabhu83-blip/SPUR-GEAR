@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ForgeAI — Intelligent Design Assistants for Machine Elements</title>
+  <meta name="description"
+    content="ForgeAI: AI-powered tools that automate complex machine element design calculations with precision and speed. Built by students of KLE Technological University." />
+
+  <!-- Typography: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <!-- Top Floating Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="nav-inner">
+      <a href="#hero" class="nav-brand" aria-label="ForgeAI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z" />
+            <path d="M2 17l10 5 10-5" />
+            <path d="M2 12l10 5 10-5" />
+          </svg>
+        </span>
+        <span class="brand-name">Forge<span class="brand-accent">AI</span></span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#assistants" class="nav-link">Assistants</a>
+        <a href="#workflow" class="nav-link">Architecture</a>
+        <a href="#credits" class="nav-link">Team &amp; Credits</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme"
+          title="Switch Dark / Light Theme">
+          <span class="theme-icon theme-icon--sun" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-icon theme-icon--moon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </span>
+        </button>
+
+        <a href="#assistants" class="nav-cta" data-launch-primary>
+          Launch Bot
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== HERO SECTION ==================== -->
+    <section class="hero" id="hero">
+      <!-- Cinematic College Background + Vignette + Grid Texture -->
+      <div class="hero-media" aria-hidden="true">
+        <img src="college.jpg" alt="KLE Technological University Campus" class="hero-bg-img" id="heroBgImg" />
+        <div class="hero-overlay"></div>
+        <div class="hero-ambient-glow"></div>
+        <div class="hero-grid-overlay"></div>
+      </div>
+
+      <div class="hero-content">
+        <!-- Large Centered KLE Technological University Logo -->
+        <div class="hero-logo-wrap reveal" data-delay="0">
+          <div class="kle-logo-frame">
+            <img src="kle-logo.jpg" alt="KLE Technological University Logo" class="kle-logo kle-logo--hero"
+              id="heroKleLogo" />
+            <div class="kle-logo-fallback" aria-hidden="true">
+              <span class="kle-monogram">KLE</span>
+              <span class="kle-sub">Technological University</span>
+            </div>
+          </div>
+          <span class="hero-eyebrow">
+            <span class="status-dot"></span>
+            KLE Technological University · Mechanical Engineering GenAI Suite
+          </span>
+        </div>
+
+        <!-- Big Bold Title + Animated Gradient Underline -->
+        <div class="hero-title-group reveal" data-delay="100">
+          <h1 class="hero-title">Forge<span class="title-gradient">AI</span></h1>
+          <div class="title-underline" aria-hidden="true">
+            <span class="underline-glow"></span>
+          </div>
+        </div>
+
+        <p class="hero-subtitle reveal" data-delay="180">
+          Intelligent Design Assistants for Machine Elements
+        </p>
+
+        <p class="hero-description reveal" data-delay="240">
+          AI-powered tools that automate complex machine element design calculations with precision and speed.
+        </p>
+
+        <!-- Primary CTA + Secondary Link -->
+        <div class="hero-actions reveal" data-delay="320">
+          <button type="button" class="btn-primary" id="heroLaunchBtn">
+            <span class="btn-glow" aria-hidden="true"></span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                </path>
+              </svg>
+            </span>
+            <span>Launch Spur Gear Design Bot</span>
+          </button>
+
+          <a href="#assistants" class="link-secondary">
+            <span>Explore All Assistants</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <!-- Subtle Telemetry Strip -->
+        <div class="hero-metrics reveal" data-delay="400">
+          <div class="metric-pill">
+            <span class="metric-value">01</span>
+            <span class="metric-label">Live Assistant</span>
+          </div>
+          <div class="metric-divider" aria-hidden="true"></div>
+          <div class="metric-pill">
+            <span class="metric-value">AGMA / IS</span>
+            <span class="metric-label">Standards Ready</span>
+          </div>
+          <div class="metric-divider" aria-hidden="true"></div>
+          <div class="metric-pill">
+            <span class="metric-value">Modular</span>
+            <span class="metric-label">Extensible Suite</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scroll Hint -->
+      <a href="#assistants" class="scroll-indicator" aria-label="Scroll to Featured Assistants">
+        <span class="scroll-mouse">
+          <span class="scroll-wheel"></span>
+        </span>
+      </a>
+    </section>
+
+    <!-- ==================== FEATURED BOTS SECTION ==================== -->
+    <section class="section bots-section" id="assistants">
+      <div class="container">
+        <div class="section-header reveal">
+          <div class="section-heading-group">
+            <span class="section-kicker">Design Suite Catalog</span>
+            <h2 class="section-title">Featured Engineering Assistants</h2>
+            <p class="section-subtitle">
+              Purpose-built AI copilots engineered for iterative sizing, material selection, and safety factor
+              verification.
+            </p>
+          </div>
+
+          <!-- Filter & Row Controls -->
+          <div class="catalog-controls">
+            <div class="filter-pills" role="tablist" aria-label="Filter Assistants">
+              <button type="button" class="filter-pill is-active" data-filter="all" role="tab"
+                aria-selected="true">Available</button>
+            </div>
+
+            <div class="row-nav-buttons" aria-label="Scroll Assistants Row">
+              <button type="button" class="row-nav-btn" id="scrollLeftBtn" aria-label="Scroll left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <button type="button" class="row-nav-btn" id="scrollRightBtn" aria-label="Scroll right">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Netflix-Style Row Label -->
+        <div class="row-header reveal">
+          <h3 class="row-title">
+            <span class="row-indicator"></span>
+            Machine Elements · Core Collection
+          </h3>
+          <span class="row-count" id="botCountLabel">1 Assistant</span>
+        </div>
+
+        <!-- Cards Container (populated cleanly by script.js from BOTS_CATALOG) -->
+        <div class="bots-track-wrapper">
+          <div class="bots-row" id="botsGrid" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ARCHITECTURE / EXTENSIBILITY HIGHLIGHT ==================== -->
+    <section class="section workflow-section" id="workflow">
+      <div class="container">
+        <div class="architecture-panel reveal">
+          <div class="arch-copy">
+            <span class="section-kicker">Built for Expansion</span>
+            <h2 class="arch-title">One Unified Platform. Infinite Machine Elements.</h2>
+            <p class="arch-desc">
+              ForgeAI is structured around a modular bot registry. As new domain assistants—from helical springs to
+              shafts, clutches, and rolling-contact bearings—are validated by the Mechanical Engineering team, they plug
+              straight into this suite with zero redesign.
+            </p>
+            <div class="arch-pillars">
+              <div class="pillar">
+                <span class="pillar-num">01</span>
+                <div>
+                  <strong>Standard-Backed Math</strong>
+                  <p>Deterministic equations paired with AI parameter reasoning.</p>
+                </div>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">02</span>
+                <div>
+                  <strong>Instant Iteration</strong>
+                  <p>Explore module, face width, and material trade-offs in seconds.</p>
+                </div>
+              </div>
+              <div class="pillar">
+                <span class="pillar-num">03</span>
+                <div>
+                  <strong>Plug-and-Play Registry</strong>
+                  <p>Add new assistants directly through a single configuration entry.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="arch-preview" aria-hidden="true">
+            <div class="code-window">
+              <div class="code-window-bar">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-amber"></span>
+                <span class="dot dot-green"></span>
+                <span class="code-filename">forgeai.registry.js</span>
+              </div>
+              <pre class="code-block"><code><span class="c-key">registerAssistant</span>({
+  <span class="c-prop">id</span>: <span class="c-str">"spur-gear-bot"</span>,
+  <span class="c-prop">name</span>: <span class="c-str">"Spur Gear Design Bot"</span>,
+  <span class="c-prop">status</span>: <span class="c-badge">"Available"</span>,
+  <span class="c-prop">checks</span>: [<span class="c-str">"Lewis Bending"</span>, <span class="c-str">"Buckingham Wear"</span>],
+  <span class="c-prop">ready</span>: <span class="c-bool">true</span>
+});</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABOUT / CREDITS SECTION ==================== -->
+    <section class="section credits-section" id="credits">
+      <div class="container">
+        <div class="credits-card reveal">
+          <div class="credits-header">
+            <div class="kle-logo-frame kle-logo-frame--credits">
+              <img src="kle-logo.jpg" alt="KLE Technological University Logo" class="kle-logo kle-logo--credits"
+                id="creditsKleLogo" />
+              <div class="kle-logo-fallback" aria-hidden="true">
+                <span class="kle-monogram">KLE</span>
+                <span class="kle-sub">Technological University</span>
+              </div>
+            </div>
+
+            <span class="section-kicker">Academic Initiative</span>
+            <h2 class="credits-title">A Project by Students of KLE Technological University</h2>
+            <p class="credits-lead">
+              Bridging classical mechanical engineering design principles with modern Generative AI workflows.
+            </p>
+          </div>
+
+          <div class="credits-grid">
+            <!-- Project Team -->
+            <div class="credits-block">
+              <h3 class="credits-block-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                Project Team
+              </h3>
+              <ol class="team-list">
+                <li class="team-member"><span class="member-index">01</span><span class="member-name">Shishir
+                    Prabhu</span></li>
+                <li class="team-member"><span class="member-index">02</span><span class="member-name">Pavankumar
+                    Pauskar</span></li>
+                <li class="team-member"><span class="member-index">03</span><span class="member-name">Bhimaji
+                    Kulkarni</span></li>
+                <li class="team-member"><span class="member-index">04</span><span class="member-name">Sheetal
+                    Ladwa</span></li>
+                <li class="team-member"><span class="member-index">05</span><span class="member-name">Komal Pawar</span>
+                </li>
+                <li class="team-member"><span class="member-index">06</span><span class="member-name">Arunkumar</span>
+                </li>
+              </ol>
+            </div>
+
+            <!-- Faculty Guide -->
+            <div class="credits-block credits-block--guide">
+              <h3 class="credits-block-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                  <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                </svg>
+                Guide
+              </h3>
+              <div class="guide-card">
+                <div class="guide-avatar" aria-hidden="true">AP</div>
+                <div class="guide-info">
+                  <div class="guide-name">Adarsh Patil</div>
+                  <div class="guide-role">Project Mentor &amp; Faculty Guide</div>
+                  <div class="guide-dept">Department of Mechanical Engineering</div>
+                </div>
+              </div>
+              <p class="guide-note">
+                Developed as part of the GenAI Activity exploring intelligent engineering design automation.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-name">Forge<span class="brand-accent">AI</span></span>
+        <span class="footer-sep">·</span>
+        <span class="footer-tagline">Intelligent Design Assistants for Machine Elements</span>
+      </div>
+      <p class="footer-meta">Department of Mechanical Engineering | GenAI Activity</p>
+    </div>
+  </footer>
+
+  <!-- ==================== BOT LAUNCH / PREVIEW MODAL ==================== -->
+  <div class="modal-backdrop" id="botModal" hidden aria-hidden="true">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18"></path>
+          <path d="m6 6 12 12"></path>
+        </svg>
+      </button>
+
+      <div class="modal-badge-row">
+        <span class="bot-status" id="modalStatusBadge">Available</span>
+        <span class="modal-category" id="modalCategory">Power Transmission</span>
+      </div>
+
+      <h3 class="modal-title" id="modalTitle">Spur Gear Design Bot</h3>
+      <p class="modal-desc" id="modalDesc"></p>
+
+      <div class="modal-specs" id="modalSpecs"></div>
+
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
