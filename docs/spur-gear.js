@@ -26,6 +26,7 @@
   const resultsSection = document.getElementById("resultsSection");
   const verdictCard = document.getElementById("verdictCard");
   const kpiStrip = document.getElementById("kpiStrip");
+  const understoodPanel = document.getElementById("understoodPanel");
   const stepsGrid = document.getElementById("stepsGrid");
   const copySolutionBtn = document.getElementById("copySolutionBtn");
   const downloadTxtBtn = document.getElementById("downloadTxtBtn");
@@ -383,6 +384,10 @@
   function buildPlainTextReport(res) {
     const rule = "======================================================================";
     const out = [rule, "FORGEAI — SPUR GEAR DESIGN (UNIVERSITY NOTEBOOK SOLUTION)", rule];
+    if (res.understood && res.understood.length) {
+      out.push("", "QUESTION UNDERSTOOD AS");
+      res.understood.forEach((u) => out.push(`  - ${u.text} [${u.tag}]`));
+    }
     res.steps.forEach((step) => {
       out.push("", `STEP ${step.number}: ${step.title}${step.status ? `  —  ${step.status.text}` : ""}`);
       if (step.refs && step.refs.length) out.push(`  Ref: ${step.refs.join(" · ")}`);
@@ -394,6 +399,56 @@
     });
     out.push(rule);
     return out.join("\n");
+  }
+
+  // "Question understood as": one chip per value read (Given / Derived / Assumed)
+  function renderUnderstood(items) {
+    if (!understoodPanel) return;
+    const list = items || [];
+    understoodPanel.innerHTML = `
+      <div class="understood-head">
+        <span class="summary-overline" id="understoodHeading">QUESTION UNDERSTOOD AS</span>
+        <span class="understood-hint">Hover or tap a Given value to see the words it was read from</span>
+      </div>
+      <div class="understood-chips" role="list">
+        ${list.map((u, i) => {
+          const tag = String(u.tag || "").toLowerCase();
+          const src = u.src ? ` data-src="${esc(u.src)}" title="From the question: ${esc(u.src)}"` : "";
+          return `<button type="button" role="listitem" class="uq-chip uq-chip--${esc(tag)}${u.src ? " has-src" : ""}" data-i="${i}"${src}>
+            <span class="uq-text">${esc(u.text)}</span>${tagHtml(tag)}
+          </button>`;
+        }).join("")}
+      </div>
+      <div class="uq-src" id="uqSrc" hidden></div>`;
+    const box = understoodPanel.querySelector("#uqSrc");
+    const show = (btn, pin) => {
+      if (!btn || !btn.dataset.src) return;
+      understoodPanel.querySelectorAll(".uq-chip.is-active").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      box.innerHTML = `<span class="uq-src-label">${esc(btn.querySelector(".uq-text").textContent)} — read from:</span> <q>${esc(btn.dataset.src)}</q>`;
+      box.hidden = false;
+      box.dataset.pinned = pin ? btn.dataset.i : "";
+    };
+    const hide = () => {
+      if (box.dataset.pinned) return;
+      box.hidden = true;
+      understoodPanel.querySelectorAll(".uq-chip.is-active").forEach((b) => b.classList.remove("is-active"));
+    };
+    understoodPanel.querySelectorAll(".uq-chip.has-src").forEach((btn) => {
+      btn.removeAttribute("title"); // the source box replaces the native tooltip
+      btn.addEventListener("mouseenter", () => show(btn, false));
+      btn.addEventListener("mouseleave", hide);
+      btn.addEventListener("focus", () => show(btn, false));
+      btn.addEventListener("blur", hide);
+      btn.addEventListener("click", () => {
+        if (box.dataset.pinned === btn.dataset.i && !box.hidden) {
+          box.dataset.pinned = "";
+          hide();
+        } else {
+          show(btn, true);
+        }
+      });
+    });
   }
 
   function renderResults(res) {
@@ -447,6 +502,7 @@
       </div>
     `;
 
+    renderUnderstood(res.understood);
     stepsGrid.innerHTML = res.steps.map(renderStepCard).join("");
     typesetMath(stepsGrid);
 

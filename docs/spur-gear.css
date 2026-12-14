@@ -1527,3 +1527,43 @@ html.fx-ready .steps-grid.fx-armed .step-card.fx-in .fa-block {
   .fa-tag::after { content: "]"; }
   .fa-scroll, .fa-math { overflow: visible !important; }
 }
+
+/* ==========================================================================
+   "Question understood as" panel
+   ========================================================================== */
+.understood-panel {
+  margin-bottom: 18px; padding: 16px 18px; border-radius: 14px;
+  background: var(--bg-card); border: 1px solid var(--border-subtle);
+}
+.understood-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 10px; }
+.understood-hint { font-size: 0.76rem; color: var(--text-muted); }
+.understood-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.uq-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 11px; border-radius: 999px;
+  font: inherit; font-size: 0.82rem; color: var(--text-primary); cursor: default; text-align: left;
+  background: var(--fa-surface-2); border: 1px solid var(--fa-line);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.uq-chip.has-src { cursor: pointer; }
+.uq-chip--given { border-color: var(--fa-green-border); }
+.uq-chip--derived { border-color: var(--fa-info-border); }
+.uq-chip--assumed { border-color: var(--fa-amber-border); }
+.uq-chip.has-src:hover, .uq-chip.is-active { background: var(--fa-green-bg); }
+.uq-chip:focus-visible { outline: 2px solid var(--fa-accent); outline-offset: 2px; }
+.uq-text { font-family: var(--font-mono); font-size: 0.8rem; white-space: nowrap; }
+.uq-src {
+  margin-top: 10px; padding: 9px 12px; border-radius: 9px; font-size: 0.84rem; line-height: 1.5;
+  color: var(--text-primary); background: var(--fa-green-bg); border: 1px solid var(--fa-green-border); border-left-width: 3px;
+}
+.uq-src-label { font-weight: 600; color: var(--text-secondary); }
+.uq-src q { font-style: italic; }
+@media (max-width: 640px) {
+  .understood-panel { padding: 14px; }
+  .uq-chip { border-radius: 12px; }
+  .uq-text { white-space: normal; }
+}
+@media print {
+  .understood-panel { background: #ffffff !important; border-color: #9aa4b2 !important; break-inside: avoid; }
+  .uq-chip { background: #ffffff !important; color: #000000 !important; border-color: #9aa4b2 !important; }
+  .understood-hint, .uq-src { display: none !important; }
+}

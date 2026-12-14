@@ -11,6 +11,10 @@
 
   const PCT = { rel: 0.01 };
 
+  // "Motor drives a machine" question: the motor is the pinion side, the fan the gear side.
+  const MOTOR_Q =
+    "A 12 kW motor running at 1170 rpm drives a fan through a pair of spur gears. The pinion is made of forged steel with an allowable static stress of 220 MPa and a hardness of 200 BHN. The gear is made of cast iron with an allowable static stress of 78.5 MPa and a hardness of 300 BHN. The velocity ratio (reduction) is 3.9:1. Assuming a 14½° full-depth involute tooth profile, design the spur gears and check them for static, dynamic and wear loads.";
+
   const TESTS = [
     {
       name: "Test 1 — centre distance given, 14½° involute, given BHN, continuous duty",
@@ -119,6 +123,83 @@
       ],
     },
     {
+      name: "Test C — motor drives a fan (motor = pinion, ratio in brackets, 14½°, given σd and BHN)",
+      question: MOTOR_Q,
+      expect: [
+        ["P (kW)", "powerKw", 12],
+        ["N₁ (rpm, motor = pinion)", "n1", 1170],
+        ["N₂ = 1170/3.9 (rpm)", "n2", 300],
+        ["i (z₂/z₁ = 125/32 = 3.906, ±1 % of 3.9)", "i", 3.9, PCT],
+        ["Tooth profile", "profile", "full_14.5"],
+        ["Pinion material", "pinionMaterial", "Forged steel ~0.30%C heat treated"],
+        ["σd₁ (MPa)", "sigmaD1", 220],
+        ["BHN₁", "bhn1", 200],
+        ["Gear material", "gearMaterial", "Cast Iron Grade 35 (Heat treated)"],
+        ["σd₂ (MPa)", "sigmaD2", 78.5],
+        ["BHN₂", "bhn2", 300],
+        ["z₁ given", "z1Given", false],
+        ["z₁ (minimum for 14½°)", "z1", 32],
+        ["z₂ = round(3.9 × 32)", "z2", 125],
+        ["Cs (load type not given)", "cs", 1.5],
+        ["Load type assumed", "loadAssumed", true],
+        ["Weaker member", "weaker", "Gear"],
+        ["Table 12.12 row", (x, r) => r.checks.cLookup.row, "Cast iron & Steel, 14½° full depth"],
+        ["Steps 5–7 use σd₂", (x, r) => r.step3_weakest.governingMat.sigmaD, 78.5],
+        ["v uses d₁ = m·z₁ and N₁", (x) => Math.abs(x.v - (Math.PI * x.m * x.z1 * x.n1) / 60000) < 1e-9, true],
+      ],
+    },
+    {
+      name: "Test C1 — \"the speed reduction is 3.9 : 1\"",
+      question: MOTOR_Q.replace("The velocity ratio (reduction) is 3.9:1.", "The speed reduction is 3.9 : 1."),
+      expect: [["N₂ (rpm)", "n2", 300], ["i", "i", 3.9, PCT]],
+    },
+    {
+      name: "Test C2 — \"the fan runs at 300 rpm\" (no ratio)",
+      question: MOTOR_Q.replace("The velocity ratio (reduction) is 3.9:1.", "The fan runs at 300 rpm."),
+      expect: [["N₁ (rpm)", "n1", 1170], ["N₂ (rpm)", "n2", 300], ["i", "i", 3.9, PCT]],
+    },
+    {
+      name: "Test C3 — \"14 1/2 degree involute teeth\"",
+      question: MOTOR_Q.replace("Assuming a 14½° full-depth involute tooth profile", "Assuming 14 1/2 degree involute teeth"),
+      expect: [["Tooth profile", "profile", "full_14.5"], ["z₁", "z1", 32]],
+    },
+    {
+      name: "Test C4 — values in brackets: \"pinion of forged steel (BHN 200, σd = 220 MPa)\"",
+      question:
+        "A 12 kW motor running at 1170 rpm drives a fan through a pair of spur gears. The pinion of forged steel (BHN 200, σd = 220 MPa) drives a gear of cast iron (BHN 300, σd = 78.5 MPa). The velocity ratio is 3.9. The teeth are 14½° full depth involute.",
+      expect: [
+        ["σd₁ (MPa)", "sigmaD1", 220], ["BHN₁", "bhn1", 200], ["σd₂ (MPa)", "sigmaD2", 78.5], ["BHN₂", "bhn2", 300],
+        ["Pinion material", "pinionMaterial", "Forged steel ~0.30%C heat treated"],
+        ["Gear material", "gearMaterial", "Cast Iron Grade 35 (Heat treated)"],
+        ["N₂ (rpm)", "n2", 300],
+      ],
+    },
+    {
+      name: "Test C5 — semicolon list: \"pinion: forged steel, 220 MPa, 200 BHN; gear: cast iron, 78.5 MPa, 300 BHN\"",
+      question:
+        "A 12 kW motor running at 1170 rpm drives a fan through a pair of spur gears with a velocity ratio of 3.9:1 and 14½° full-depth involute teeth. Materials — pinion: forged steel, 220 MPa, 200 BHN; gear: cast iron, 78.5 MPa, 300 BHN.",
+      expect: [
+        ["σd₁ (MPa)", "sigmaD1", 220], ["BHN₁", "bhn1", 200], ["σd₂ (MPa)", "sigmaD2", 78.5], ["BHN₂", "bhn2", 300],
+        ["Pinion material", "pinionMaterial", "Forged steel ~0.30%C heat treated"],
+        ["Gear material", "gearMaterial", "Cast Iron Grade 35 (Heat treated)"],
+        ["i", "i", 3.9, PCT],
+      ],
+    },
+    {
+      name: "Test C6 — \"a 16 HP motor running at 1440 rpm\"",
+      question: MOTOR_Q.replace("A 12 kW motor running at 1170 rpm", "A 16 HP motor running at 1440 rpm"),
+      expect: [["P (kW) = 16 × 0.7457", "powerKw", 11.93], ["N₁ (rpm)", "n1", 1440], ["i", "i", 3.9, PCT]],
+    },
+    {
+      name: "Test C7 — N₂ and i both given but they disagree → given speeds used, with a warning",
+      question: "A 5 kW motor runs at 1440 rpm and the fan runs at 480 rpm. The velocity ratio is 2. The pinion and gear are made of C45 steel.",
+      expect: [
+        ["N₂ (rpm)", "n2", 480],
+        ["i = N₁/N₂", "i", 3],
+        ["warning shown", (x, r) => r.step9_conclusion.warnings.some((w) => /also states i = 2/.test(w)), true],
+      ],
+    },
+    {
       name: "Test B — velocity factor Cv selection (Eq. 12.6, p. 205)",
       unit: (engine) =>
         [
@@ -171,7 +252,7 @@
       const rows = t.expect.map(([label, key, expected, tol]) => {
         if (!res) return { label, expected, actual: "(no result)", pass: false };
         const x = res.extracted;
-        const actual = typeof key === "function" ? key(x) : x[key];
+        const actual = typeof key === "function" ? key(x, res) : x[key];
         return { label, expected, actual, pass: check(actual, expected, tol) };
       });
       return { name: t.name, question: t.question, error, rows, pass: !error && rows.every((r) => r.pass), result: res };

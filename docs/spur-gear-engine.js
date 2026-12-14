@@ -340,39 +340,57 @@
   }
 
   // A sentence ends at a period followed by whitespace + a capital letter (or the end of the text),
-  // at a new line or at ';'. A period between digits (0.3%, 220.6, 0.20%) never ends a sentence.
+  // at "?" / "!", at a new line or at ';'. A period inside a number (78.5, 0.30%, 3.9:1) never ends a sentence.
   function splitSentences(text) {
     return text
-      .split(/\.(?=\s+[A-Z(]|\s*$)|\n+|;/)
+      .split(/\.(?=\s+[A-Z(]|\s*$)|[?!](?=\s|$)|\n+|;/)
       .map((s) => s.trim())
       .filter(Boolean);
   }
 
-  // Where "pinion" / "gear" is named in a sentence. Plural "gears" means both members.
+  // Words that name a member. The driving side (motor, driver, input shaft …) is the pinion;
+  // the driven side (fan, pump, machine, output shaft …) is the gear.
+  // "both gears" / "pinion and gear" mean both; "spur gears" / "pair of gears" name the drive, not a member.
+  const PINION_WORDS = "driving\\s+gear|driving\\s+pinion|pinion|driver|motor|input\\s+shaft|driving\\s+shaft|high[\\s-]speed\\s+shaft";
+  const GEAR_WORDS = "driven\\s+gear|wheel|fan|pump|compressor|blower|machine|output\\s+shaft|driven\\s+shaft|low[\\s-]speed\\s+shaft|gear";
+  const NOT_A_MEMBER = "(?!\\s+(?:ratio|arrangement|pair|drive|train|box|set)\\b)";
+  const PINION_WORD_RE = new RegExp(`^(?:${PINION_WORDS})$`, "i");
+  const whoOfWord = (w) => (PINION_WORD_RE.test(String(w).toLowerCase().replace(/\s+/g, " ")) ? "pinion" : "gear");
+
+  // Where each member is named in a sentence: { idx, end, who: "pinion" | "gear" | "both", word }
   function memberMentions(s) {
     const out = [];
-    const re = /\b(pinion|gear|wheel)(s?)\b(?!\s+(?:ratio|arrangement|pair|drive|train|box|set)\b)/gi;
+    const both = /\b(?:both\s+(?:the\s+)?(?:pinion\s+and\s+(?:the\s+)?(?:gear|wheel)|gears|wheels)|(?:the\s+)?pinion\s+and\s+(?:the\s+)?(?:gear|wheel)|(?:the\s+)?(?:gear|wheel)\s+and\s+(?:the\s+)?pinion)\b/gi;
     let m;
+    while ((m = both.exec(s))) out.push({ idx: m.index, end: m.index + m[0].length, who: "both", word: "both" });
+    const re = new RegExp(`\\b(${PINION_WORDS}|${GEAR_WORDS})(s?)\\b${NOT_A_MEMBER}`, "gi");
     while ((m = re.exec(s))) {
-      const word = m[1].toLowerCase();
-      const who = word === "pinion" ? "pinion" : m[2] ? "both" : "gear";
-      out.push({ idx: m.index, end: m.index + m[0].length, who });
+      const at = m.index;
+      if (out.some((o) => o.who === "both" && at >= o.idx && at < o.end)) continue;
+      const word = m[1].toLowerCase().replace(/\s+/g, " ");
+      if (word === "gear" && m[2]) {
+        // plural "gears": the whole drive after "spur" / "pair of", otherwise both members ("The gears are made of …")
+        if (/(?:spur|helical|pair\s+of|of\s+the)\s+$/i.test(s.slice(Math.max(0, at - 12), at))) continue;
+        out.push({ idx: at, end: at + m[0].length, who: "both", word: "gears" });
+        continue;
+      }
+      out.push({ idx: at, end: at + m[0].length, who: whoOfWord(word), word });
     }
-    return out;
+    return out.sort((a, b) => a.idx - b.idx);
   }
 
   // Which member a value at s[start, end) belongs to:
   // "… of the pinion" after it → named in the phrase → (materials only) "cast iron gear" → nearest member named before it.
+  // "its" / "it" therefore refer to the subject named last.
   function memberFor(s, mentions, start, end, isMaterial) {
-    const toWho = (w) => (w.toLowerCase() === "pinion" ? "pinion" : "gear");
     const after = s.slice(end, end + 40);
-    const fol = after.match(/^\s*(?:of|for|on|in)\s+(?:the\s+)?(?:driving\s+|driven\s+)?(pinion|gear|wheel)\b(?!s)/i);
-    if (fol) return toWho(fol[1]);
+    const fol = after.match(new RegExp(`^\\s*(?:of|for|on|in)\\s+(?:the\\s+)?(${PINION_WORDS}|${GEAR_WORDS})\\b(?!s)`, "i"));
+    if (fol) return whoOfWord(fol[1]);
     const inside = mentions.filter((x) => x.idx >= start && x.end <= end && x.who !== "both");
     if (inside.length) return inside[inside.length - 1].who;
     if (isMaterial) {
-      const directly = after.match(/^\s*(?:\([^)]*\)\s*)?(pinion|gear|wheel)\b(?!s|\s+(?:ratio|arrangement|pair|drive|train|box|set)\b)/i);
-      if (directly) return toWho(directly[1]);
+      const directly = after.match(new RegExp(`^\\s*(?:\\([^)]*\\)\\s*)?(${PINION_WORDS}|${GEAR_WORDS})\\b(?!s)${NOT_A_MEMBER}`, "i"));
+      if (directly) return whoOfWord(directly[1]);
     }
     const before = mentions.filter((x) => x.end <= start);
     if (before.length) return before[before.length - 1].who;
@@ -387,7 +405,7 @@
       for (const alias of mat.aliases) {
         const re = new RegExp(`(?<![a-z0-9])${escapeRe(alias)}(?![a-z0-9])`, "g");
         let m;
-        while ((m = re.exec(lower))) cands.push({ idx: m.index, end: m.index + alias.length, mat, rank: 2 });
+        while ((m = re.exec(lower))) cands.push({ idx: m.index, end: m.index + alias.length, mat, alias, rank: 2, treatStated: /treated|grade/.test(alias) });
       }
     }
     const gen = /\bsteel\s+(?:with\s+|having\s+|of\s+)?(\d*\.?\d+)\s*%?\s*(?:of\s+)?(?:c\b|carbon)|(\d*\.?\d+)\s*%\s*(?:c\b|carbon)\s+steel\b|\bsteel\s+(\d*\.?\d+)\s*c\b/g;
@@ -407,7 +425,9 @@
       if (picked.some((p) => c.idx < p.end && p.idx < c.end)) continue;
       if (c.mat && HEAT_TREATED_SIBLING[c.mat.id] && /^[^.]{0,30}?\bheat[\s-]*treated/.test(lower.slice(c.end))) {
         c.mat = getMaterialById(HEAT_TREATED_SIBLING[c.mat.id]);
+        c.treatStated = true;
       }
+      if (c.mat && /^[^.]{0,30}?\buntreated/.test(lower.slice(c.end))) c.treatStated = true;
       picked.push(c);
     }
     return picked.sort((a, b) => a.idx - b.idx);
@@ -448,31 +468,54 @@
     return getMaterialById(grades[0][1]);
   }
 
+  // Shorter Table 12.7 name for the "Question understood as" chips: "Forged steel ~0.30%C heat treated" → "Forged steel HT"
+  function shortMaterialName(name) {
+    return String(name).replace(/\s*~?\d*\.\d+\s*%\s*C\b/i, "").replace(/\s*\(?heat treated\)?/i, " HT").replace(/\s+/g, " ").trim();
+  }
+
+  // Ratio phrasings; text in brackets between the keyword and the number is ignored:
+  // "velocity ratio (reduction) is 3.9:1", "speed reduction is 3.9 : 1", "reduction of 3.9:1", "ratio 3.9 to 1",
+  // "3.9:1 reduction", "i = 3.9". A number followed by rpm / kW / mm (or "1440 to 360 rpm") is not a ratio.
+  const RATIO_PATTERNS = [
+    /(?:(?:gear|velocity|speed|transmission|reduction)\s+ratio|\bratio|(?:speed\s+)?reduction)(?:\s*\([^)]*\))?\s*(?:is|of|=|:|as|be|to\s+be|equal\s+to|will\s+be)?\s*(?:about\s+|approximately\s+|nearly\s+)?(\d+(?:\.\d+)?)(?!\d|\.\d|\s*(?:rpm|r\.p\.m|rev|kw|hp|mm|cm|%)|\s*(?:to|–|-)\s*\d+(?:\.\d+)?\s*(?:rpm|r\.p\.m|rev))(?:\s*(?::|to)\s*1\b)?/i,
+    /(\d+(?:\.\d+)?)\s*:\s*1\s+(?:speed\s+)?(?:reduction|ratio)/i,
+    /\bi\s*=\s*(\d+(?:\.\d+)?)/,
+  ];
+
+  // Reads the question sentence by sentence. Each value is given to the member its sentence is about,
+  // keeps the sentence it came from (src), and is listed in "understood" as Given / Derived / Assumed.
   function parseAndAssumeQuestion(rawText) {
     const text = (rawText || "").trim();
     const lower = text.toLowerCase();
     const sentences = splitSentences(text);
     const givenItems = [];
     const assumptions = [];
-    const add = (label, value, tag = "Given") => givenItems.push({ label, value, tag });
+    const warnings = [];
+    const understood = [];
+    const sentenceOf = (frag) => (frag ? sentences.find((s) => s.includes(frag)) || frag : null);
+    const add = (label, value, tag = "Given", src = null) => givenItems.push({ label, value, tag, src });
+    const chip = (label, tag, src = null) => understood.push({ text: label, tag, src });
 
-    // 1. Power
-    const kwMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:kW|kw|KW|kilowatts?)\b/);
-    const hpMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:hp|HP|H\.P\.)/);
+    // 1. Power (kW, or HP converted with 1 HP = 0.7457 kW)
+    const kwMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:kW|kw|KW|kilowatts?|kilo[\s-]watts?)\b/);
+    const hpMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:h\.?p\.?|horse[\s-]?power)(?![a-z])/i);
     let powerKw;
     if (kwMatch) {
       powerKw = parseFloat(kwMatch[1]);
-      add("Maximum Power (P)", `${powerKw} kW`);
+      add("Maximum Power (P)", `${powerKw} kW`, "Given", sentenceOf(kwMatch[0]));
+      chip(`P = ${powerKw} kW`, "Given", sentenceOf(kwMatch[0]));
     } else if (hpMatch) {
       powerKw = Number((parseFloat(hpMatch[1]) * 0.7457).toFixed(2));
-      add("Maximum Power (P)", `${hpMatch[1]} HP (= ${powerKw} kW)`);
+      add("Maximum Power (P)", `${hpMatch[1]} HP (= ${hpMatch[1]} × 0.7457 = ${powerKw} kW)`, "Given", sentenceOf(hpMatch[0]));
+      chip(`P = ${hpMatch[1]} HP × 0.7457 = ${powerKw} kW`, "Given", sentenceOf(hpMatch[0]));
     } else {
       powerKw = DEFAULT_POWER_KW;
       add("Maximum Power (P)", `${powerKw} kW`, "Assumed");
+      chip(`P = ${powerKw} kW`, "Assumed");
       assumptions.push(`Power P not specified → assumed P = ${DEFAULT_POWER_KW} kW.`);
     }
 
-    // 2. Speeds — each rpm value is given to the member its sentence names
+    // 2. Speeds: each rpm value goes to the member its sentence is about (motor / driver → pinion, fan / driven → gear)
     const rpmItems = [];
     for (const s of sentences) {
       const mentions = memberMentions(s);
@@ -482,47 +525,78 @@
         const value = parseFloat(m[1]);
         const lead = s.slice(Math.max(0, m.index - 40), m.index);
         let who;
-        if (/(?:reduc\w*\s+(?:the\s+)?speed\s+to|to\s+rotate\s+at|output\s+speed\s+(?:of|is)?|driven\s+(?:shaft\s+)?at)\s*$/i.test(lead)) who = "gear";
-        else who = memberFor(s, mentions, m.index, m.index + m[0].length);
-        rpmItems.push({ who: who === "both" ? null : who, value });
+        let word = null;
+        if (/(?:reduc\w*\s+(?:the\s+)?speed\s+to|to\s+rotate\s+at|output\s+(?:speed\s+)?(?:of|is|at)?|driven\s+(?:shaft\s+)?at)\s*$/i.test(lead)) {
+          who = "gear";
+          word = "output";
+        } else if (/(?:input\s+(?:speed\s+)?(?:of|is|at)?|driver\s+at|driving\s+(?:shaft\s+)?at)\s*$/i.test(lead)) {
+          who = "pinion";
+          word = "input";
+        } else {
+          who = memberFor(s, mentions, m.index, m.index + m[0].length);
+          const named = mentions.filter((x) => x.end <= m.index && x.who === who).pop();
+          word = named ? named.word : null;
+        }
+        rpmItems.push({ who: who === "both" ? null : who, value, word, src: s });
       }
     }
-    let pinionRpm = (rpmItems.find((r) => r.who === "pinion") || {}).value || null;
-    let explicitN2 = (rpmItems.find((r) => r.who === "gear") || {}).value || null;
-    const looseRpm = rpmItems.filter((r) => !r.who).map((r) => r.value);
-    if (!pinionRpm && looseRpm.length) pinionRpm = looseRpm.shift();
-    if (!explicitN2) explicitN2 = looseRpm.find((r) => pinionRpm && r < pinionRpm) || null;
+    let n1Item = rpmItems.find((r) => r.who === "pinion") || null;
+    let n2Item = rpmItems.find((r) => r.who === "gear") || null;
+    const looseRpm = rpmItems.filter((r) => !r.who);
+    if (!n1Item && looseRpm.length) n1Item = looseRpm.shift();
+    if (!n2Item) n2Item = looseRpm.find((r) => n1Item && r.value < n1Item.value) || null;
 
-    if (pinionRpm) {
-      add("Pinion Speed (N₁)", `${pinionRpm} rpm`);
+    let pinionRpm;
+    if (n1Item) {
+      pinionRpm = n1Item.value;
+      add("Pinion Speed (N₁)", `${pinionRpm} rpm`, "Given", n1Item.src);
+      const via = n1Item.word && !/^(?:pinion|driving pinion)$/.test(n1Item.word) ? ` (${n1Item.word} = pinion)` : "";
+      chip(`N₁ = ${pinionRpm} rpm${via}`, "Given", n1Item.src);
     } else {
       pinionRpm = DEFAULT_PINION_RPM;
       add("Pinion Speed (N₁)", `${pinionRpm} rpm`, "Assumed");
+      chip(`N₁ = ${pinionRpm} rpm`, "Assumed");
       assumptions.push(`Pinion speed N₁ not specified → assumed N₁ = ${DEFAULT_PINION_RPM} rpm.`);
     }
 
     let gearRpm = null;
     let gearRpmGiven = false;
     let gearRatio = null;
-    const ratioMatch =
-      text.match(/(?:gear|velocity|speed|transmission|reduction)\s*ratio(?:\s*(?:is|of|=|:|as))?\s*(\d+(?:\.\d+)?)(?:\s*:\s*1)?/i) ||
-      text.match(/\bi\s*=\s*(\d+(?:\.\d+)?)/);
+    let ratioMatch = null;
+    for (const re of RATIO_PATTERNS) {
+      ratioMatch = text.match(re);
+      if (ratioMatch) break;
+    }
+    const iGiven = ratioMatch ? parseFloat(ratioMatch[1]) : null;
+    const iSrc = ratioMatch ? sentenceOf(ratioMatch[0]) : null;
 
-    if (explicitN2 && explicitN2 > 0 && explicitN2 < pinionRpm) {
-      gearRpm = explicitN2;
+    if (n2Item && n2Item.value > 0 && n2Item.value < pinionRpm) {
+      gearRpm = n2Item.value;
       gearRpmGiven = true;
       gearRatio = Number((pinionRpm / gearRpm).toFixed(3));
-      add("Gear Speed (N₂)", `${gearRpm} rpm`);
+      add("Gear Speed (N₂)", `${gearRpm} rpm`, "Given", n2Item.src);
       add("Velocity Ratio (i = N₁/N₂)", `${gearRatio}`, "Derived");
-    } else if (ratioMatch) {
-      gearRatio = parseFloat(ratioMatch[1]);
+      const via = n2Item.word && !/^(?:gear|driven gear|wheel)$/.test(n2Item.word) ? ` (${n2Item.word} = gear)` : "";
+      chip(`N₂ = ${gearRpm} rpm${via}`, "Given", n2Item.src);
+      chip(`i = N₁/N₂ = ${pinionRpm}/${gearRpm} = ${gearRatio}`, "Derived");
+      if (iGiven != null) {
+        const diff = Math.abs(pinionRpm / gearRpm - iGiven) / iGiven;
+        if (diff > 0.01) {
+          warnings.push(`The given speeds give i = N₁/N₂ = ${pinionRpm}/${gearRpm} = ${gearRatio}, but the question also states i = ${iGiven} (${(diff * 100).toFixed(1)} % apart). The given speeds are used.`);
+        }
+      }
+    } else if (iGiven) {
+      gearRatio = iGiven;
       gearRpm = Number((pinionRpm / gearRatio).toFixed(2));
-      add("Velocity Ratio (i)", `${gearRatio} : 1`);
+      add("Velocity Ratio (i)", `${gearRatio} : 1`, "Given", iSrc);
       add("Gear Speed (N₂ = N₁/i)", `${gearRpm} rpm`, "Derived");
+      chip(`i = ${gearRatio}`, "Given", iSrc);
+      chip(`N₂ = N₁/i = ${pinionRpm}/${gearRatio} = ${gearRpm} rpm`, "Derived");
     } else {
       gearRatio = DEFAULT_GEAR_RATIO;
       gearRpm = Number((pinionRpm / gearRatio).toFixed(2));
       add("Velocity Ratio (i)", `${gearRatio} : 1`, "Assumed");
+      chip(`i = ${gearRatio}`, "Assumed");
       assumptions.push(`Gear speed N₂ / ratio not specified → assumed velocity ratio i = ${DEFAULT_GEAR_RATIO}:1.`);
     }
 
@@ -534,23 +608,25 @@
     if (aMatch) {
       const unit = aMatch[2].toLowerCase();
       centerDistance = parseFloat(aMatch[1]) * (unit === "m" ? 1000 : unit === "cm" ? 10 : 1);
-      add("Centre Distance (a)", `${centerDistance} mm`);
+      add("Centre Distance (a)", `${centerDistance} mm`, "Given", sentenceOf(aMatch[0]));
+      chip(`a = ${centerDistance} mm`, "Given", sentenceOf(aMatch[0]));
     }
 
-    // 4. Tooth profile (14½° / 20° full depth / 20° stub)
+    // 4. Tooth profile: 14½° (14 1/2, 14-1/2, 14.5, fourteen and a half) / 20° full depth / 20° stub.
+    //    "involute" alone does not change the angle.
+    const p145 = text.match(/(?:14\s*(?:½|\.5|[-\s]?1\s*\/\s*2)|fourteen\s+and\s+(?:a\s+)?half)\s*(?:°|º|-?\s*deg(?:ree)?s?|\s*involute|\s*full|\s*pressure)/i);
+    const pStub = text.match(/\bstub\b/i);
+    const p20 = text.match(/20\s*(?:°|º|-?\s*deg(?:ree)?s?)?\s*(?:full[\s-]*depth|involute|pressure\s+angle)/i) || text.match(/full[\s-]*depth/i);
     let toothProfile;
-    if (/14\s*(?:½|\.5|[-\s]?1\s*\/\s*2)\s*(?:°|º|-?\s*deg|-?\s*degrees?|\s*involute|\s*full|\s*pressure)/i.test(text)) {
-      toothProfile = "full_14.5";
-      add("Tooth Profile", PROFILE_LABELS[toothProfile]);
-    } else if (/\bstub\b/i.test(text)) {
-      toothProfile = "stub_20";
-      add("Tooth Profile", PROFILE_LABELS[toothProfile]);
-    } else if (/20\s*(?:°|º|deg(?:ree)?s?)?\s*(?:full[\s-]*depth|involute|pressure\s+angle)/i.test(text) || /full[\s-]*depth/i.test(text)) {
-      toothProfile = "full_20";
-      add("Tooth Profile", PROFILE_LABELS[toothProfile]);
+    const profMatch = p145 || pStub || p20;
+    if (profMatch) {
+      toothProfile = p145 ? "full_14.5" : pStub ? "stub_20" : "full_20";
+      add("Tooth Profile", PROFILE_LABELS[toothProfile], "Given", sentenceOf(profMatch[0]));
+      chip(PROFILE_LABELS[toothProfile], "Given", sentenceOf(profMatch[0]));
     } else {
       toothProfile = "full_20";
       add("Tooth Profile", PROFILE_LABELS[toothProfile], "Assumed");
+      chip(PROFILE_LABELS[toothProfile], "Assumed");
       assumptions.push("Tooth profile not specified → assumed 20° full-depth involute.");
     }
 
@@ -571,28 +647,41 @@
     let z1 = z1Match ? parseInt(z1Match[1], 10) : null;
     let z2 = z2Match ? parseInt(z2Match[1], 10) : null;
     const z1Given = !!z1;
+    const profShort = PROFILE_LABELS[toothProfile].replace(/ involute$/, "");
 
     if (z1) {
-      add("Pinion Teeth (z₁)", `${z1}`);
+      add("Pinion Teeth (z₁)", `${z1}`, "Given", sentenceOf(z1Match[0]));
+      chip(`z₁ = ${z1}`, "Given", sentenceOf(z1Match[0]));
     } else if (z2 && gearRatio) {
       z1 = Math.max(MIN_TEETH[toothProfile], Math.round(z2 / gearRatio));
       add("Pinion Teeth (z₁ = z₂/i)", `${z1}`, "Derived");
+      chip(`z₁ = z₂/i = ${z1}`, "Derived");
     } else if (centerDistance) {
       add("Pinion Teeth (z₁)", "Not given → z₁ = d₁/m (centre distance given)", "Derived");
+      chip("z₁ = d₁/m (from the centre distance)", "Derived");
     } else {
       z1 = MIN_TEETH[toothProfile];
       add("Pinion Teeth (z₁)", `${z1}`, "Assumed");
-      assumptions.push(`Number of teeth on pinion not specified → assumed z₁ = ${z1}, the minimum number of teeth that avoids interference for a ${PROFILE_LABELS[toothProfile]} profile.`);
+      chip(`z₁ = ${z1} (minimum for ${profShort})`, "Assumed");
+      assumptions.push(`Assumed: z₁ not given → z₁ = ${z1} (minimum for ${profShort} to avoid interference).`);
     }
 
     if (z2) {
-      add("Gear Teeth (z₂)", `${z2}`);
+      add("Gear Teeth (z₂)", `${z2}`, "Given", sentenceOf(z2Match[0]));
+      chip(`z₂ = ${z2}`, "Given", sentenceOf(z2Match[0]));
     } else if (z1) {
-      z2 = Math.max(z1, Math.round(z1 * gearRatio));
+      const exact = z1 * gearRatio;
+      z2 = Math.max(z1, Math.round(exact));
       add("Gear Teeth (z₂ = i·z₁)", `${z2}`, "Derived");
+      const actual = z2 / z1;
+      const off = Math.abs(actual - gearRatio) / gearRatio;
+      chip(`z₂ = round(${gearRatio} × ${z1}) = ${z2}${off > 1e-9 ? ` (actual i = ${num(actual, 3)})` : ""}`, "Derived");
+      if (off > 1e-9) {
+        assumptions.push(`z₂ = round(i × z₁) = round(${gearRatio} × ${z1}) = round(${num(exact, 3)}) = ${z2} → actual ratio z₂/z₁ = ${num(actual, 3)} (${(off * 100).toFixed(2)} % from i = ${gearRatio}).`);
+      }
     }
 
-    // 6. Materials, σd and BHN — read from the sentence about each member
+    // 6. Materials, σd and BHN, read from the sentence about each member (with the sentence kept as src)
     const matItems = [];
     const sigmaItems = [];
     const bhnItems = [];
@@ -600,56 +689,86 @@
       `(?:allowable\\s+(?:static\\s+)?(?:bending\\s+)?stress|safe\\s+(?:static\\s+)?stress|permissible\\s+(?:static\\s+)?stress|σ\\s*d\\s*[12₁₂]?|sigma[_\\s]?d\\s*[12]?)[^0-9]{0,40}?(\\d+(?:\\.\\d+)?)\\s*${STRESS_UNIT}`,
       "gi"
     );
+    const bareStressRe = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${STRESS_UNIT}`, "gi");
     const bhnRe = /(?:(?:brinell\s+)?hardness(?:\s+number)?\s*(?:of|is|=|:)?\s*(\d{2,3})(?:\s*(?:BHN|HB))?|(\d{2,3})\s*(?:BHN|HB)\b|\bBHN\s*(?:of|is|=|:)?\s*(\d{2,3}))/gi;
     for (const s of sentences) {
       const mentions = memberMentions(s);
       const bothHint = /\bboth\b|\beach\b/i.test(s) ? "both" : null;
       for (const c of findMaterialMentions(s)) {
-        matItems.push({ who: memberFor(s, mentions, c.idx, c.end, true) || bothHint, value: c });
+        matItems.push({ who: memberFor(s, mentions, c.idx, c.end, true) || bothHint, value: { ...c, src: s } });
       }
       let m;
+      const spans = [];
       sigmaRe.lastIndex = 0;
       while ((m = sigmaRe.exec(s))) {
-        sigmaItems.push({ who: memberFor(s, mentions, m.index, m.index + m[0].length) || bothHint, value: parseFloat(m[1]) });
+        spans.push([m.index, m.index + m[0].length]);
+        sigmaItems.push({ who: memberFor(s, mentions, m.index, m.index + m[0].length) || bothHint, value: { v: parseFloat(m[1]), src: s } });
+      }
+      // a bare "220 MPa" counts as σd only in a sentence about a member, and not when it is E, σes or a strength
+      if (mentions.length) {
+        bareStressRe.lastIndex = 0;
+        while ((m = bareStressRe.exec(s))) {
+          const at = m.index;
+          if (spans.some(([a, b]) => at >= a && at < b)) continue;
+          if (/(?:\bE\s*[12₁₂]?\s*=|modulus|young|endurance|σ\s*es|surface|ultimate|yield|tensile|strength)[^0-9]{0,25}$/i.test(s.slice(Math.max(0, at - 30), at))) continue;
+          sigmaItems.push({ who: memberFor(s, mentions, at, at + m[0].length) || bothHint, value: { v: parseFloat(m[1]), src: s } });
+        }
       }
       bhnRe.lastIndex = 0;
       while ((m = bhnRe.exec(s))) {
-        bhnItems.push({ who: memberFor(s, mentions, m.index, m.index + m[0].length) || bothHint, value: parseFloat(m[1] || m[2] || m[3]) });
+        bhnItems.push({ who: memberFor(s, mentions, m.index, m.index + m[0].length) || bothHint, value: { v: parseFloat(m[1] || m[2] || m[3]), src: s } });
       }
     }
     const matFor = assignToMembers(matItems);
     const sigmaFor = assignToMembers(sigmaItems);
     const bhnFor = assignToMembers(bhnItems);
 
-    function buildMaterial(cand, sigmaGiven, bhnGiven, who, defaultId) {
+    function buildMaterial(cand, sig, hb, who, defaultId) {
       const sub = who === "pinion" ? "₁" : "₂";
       const Who = who === "pinion" ? "Pinion" : "Gear";
+      const sigmaGiven = sig ? sig.v : null;
+      const bhnGiven = hb ? hb.v : null;
       const def = getMaterialById(defaultId);
       let mat;
       let source; // where a missing σd / BHN is taken from (null → already explained)
+      let named = true;
       if (cand && cand.mat) {
-        mat = { ...cand.mat };
+        // A name that fits several Table 12.7 rows (forged steel, cast iron, cast steel …): when both σd and BHN
+        // are given, take the row closest to them (unless the question says treated / untreated itself).
+        let row = cand.mat;
+        if (!cand.treatStated && sigmaGiven != null && bhnGiven != null) {
+          const family = TABLE_12_7_MATERIALS.filter((r) => r.name.toLowerCase().includes(cand.alias));
+          const dist = (r) => Math.abs(r.sigmaD - sigmaGiven) / sigmaGiven + Math.abs(r.bhn - bhnGiven) / bhnGiven;
+          for (const r of family) if (dist(r) < dist(row) - 1e-12) row = r;
+          if (row !== cand.mat) {
+            assumptions.push(`${Who}: "${cand.alias}" fits ${family.length} rows of Table 12.7; the given σd${sub} = ${sigmaGiven} MPa and BHN${sub} = ${bhnGiven} are closest to ${row.name} (σd = ${row.sigmaD} MPa, BHN ${row.bhn}).`);
+          }
+        }
+        mat = { ...row };
         source = mat.name;
-        add(`${Who} Material`, mat.name);
+        add(`${Who} Material`, mat.name, "Given", cand.src);
       } else if (cand && cand.generic) {
         const fb = fallbackTableMaterial(cand.generic.category, cand.generic.pct);
         mat = { id: null, name: cand.generic.name, category: cand.generic.category, E: CATEGORY_E[cand.generic.category], sigmaD: fb.sigmaD, bhn: fb.bhn };
         source = `${fb.name} (closest Table 12.7 entry to ${mat.name})`;
-        add(`${Who} Material`, mat.name);
+        add(`${Who} Material`, mat.name, "Given", cand.src);
       } else if (sigmaGiven != null) {
+        named = false;
         mat = { id: null, name: `${Who} material (not named)`, category: "steel", E: CATEGORY_E.steel, sigmaD: sigmaGiven, bhn: def.bhn };
         source = def.name;
         add(`${Who} Material`, "Not named — treated as steel", "Assumed");
         assumptions.push(`${Who} material not named but σd${sub} is given → treated as steel (E = 206000 N/mm²) for Table 12.12 and the wear factor K.`);
       } else {
+        named = false;
         mat = { ...def };
         source = null;
         add(`${Who} Material`, mat.name, "Assumed");
         assumptions.push(`${Who} material not specified → assumed ${mat.name} (σd${sub} = ${mat.sigmaD} MPa, BHN = ${mat.bhn}, Table 12.7).`);
       }
+      // given σd and BHN always override the table values
       if (sigmaGiven != null) {
         mat.sigmaD = sigmaGiven;
-        add(`${Who} Allowable Stress (σd${sub})`, `${sigmaGiven} MPa`);
+        add(`${Who} Allowable Stress (σd${sub})`, `${sigmaGiven} MPa`, "Given", sig.src);
       } else {
         add(`${Who} Allowable Stress (σd${sub})`, `${mat.sigmaD} MPa (Table 12.7)`, "Assumed");
         if (source) assumptions.push(`σd${sub} not given → σd${sub} = ${mat.sigmaD} MPa from Table 12.7 for ${source}.`);
@@ -657,11 +776,17 @@
       mat.bhnGiven = bhnGiven != null;
       if (bhnGiven != null) {
         mat.bhn = bhnGiven;
-        add(`${Who} Hardness (BHN${sub})`, `${bhnGiven} BHN`);
+        add(`${Who} Hardness (BHN${sub})`, `${bhnGiven} BHN`, "Given", hb.src);
       } else {
         add(`${Who} Hardness (BHN${sub})`, `${mat.bhn} BHN (Table 12.7)`, "Assumed");
         if (source) assumptions.push(`BHN${sub} not given → BHN${sub} = ${mat.bhn} from Table 12.7 for ${source}.`);
       }
+      const allGiven = named && sigmaGiven != null && bhnGiven != null;
+      chip(
+        `${Who}: ${named ? shortMaterialName(mat.name) : "material not named"}, σd${sub} = ${mat.sigmaD} MPa, BHN${sub} ${mat.bhn}`,
+        allGiven ? "Given" : "Assumed",
+        (cand && cand.src) || (sig && sig.src) || (hb && hb.src) || null
+      );
       return mat;
     }
     const pinionMat = buildMaterial(matFor.pinion, sigmaFor.pinion, bhnFor.pinion, "pinion", DEFAULT_PINION_MAT_ID);
@@ -671,43 +796,58 @@
     const bMatch = text.match(/b\s*=\s*(\d+(?:\.\d+)?)\s*\*?\s*m\b/i);
     const faceWidthFactor = bMatch ? parseFloat(bMatch[1]) : DEFAULT_FACE_WIDTH_FACTOR;
     if (bMatch) {
-      add("Face Width", `b = ${faceWidthFactor}m`);
+      add("Face Width", `b = ${faceWidthFactor}m`, "Given", sentenceOf(bMatch[0]));
+      chip(`b = ${faceWidthFactor}m`, "Given", sentenceOf(bMatch[0]));
     } else {
       add("Face Width", `b = ${faceWidthFactor}m`, "Assumed");
       assumptions.push(`Face width b not specified → assumed b = ${DEFAULT_FACE_WIDTH_FACTOR}m (standard proportion, 9.5m ≤ b ≤ 12.5m).`);
     }
 
-    // 8. Load type and service duty → Cs from Table 12.8
+    // 8. Load type and service duty → Cs from Table 12.8 (the driven machine is only mentioned, it never changes Cs)
     let loadType = null;
-    if (/heavy\s*shock/i.test(lower)) loadType = "heavy_shocks";
-    else if (/medium\s*shock|moderate\s*shock/i.test(lower)) loadType = "medium_shocks";
-    else if (/light\s*shock/i.test(lower)) loadType = "light_shocks";
-    else if (/\bsteady|uniform\s+load/i.test(lower)) loadType = "steady";
+    const loadMatch =
+      lower.match(/heavy\s*shocks?/) || lower.match(/(?:medium|moderate)\s*shocks?/) || lower.match(/light\s*shocks?/) || lower.match(/\bsteady|uniform\s+load/);
+    if (loadMatch) {
+      const w = loadMatch[0];
+      loadType = /heavy/.test(w) ? "heavy_shocks" : /medium|moderate/.test(w) ? "medium_shocks" : /light/.test(w) ? "light_shocks" : "steady";
+    }
     const loadAssumed = !loadType;
+    const drivenMachine = (lower.match(/\b(fan|blower|pump|compressor|conveyor|crusher|hoist|machine tool)s?\b/) || [])[1] || null;
     if (loadType) {
-      add("Load Type", TABLE_12_8_SERVICE_FACTOR[loadType].label);
+      add("Load Type", TABLE_12_8_SERVICE_FACTOR[loadType].label, "Given", sentenceOf(text.substr(loadMatch.index, loadMatch[0].length)));
+      chip(TABLE_12_8_SERVICE_FACTOR[loadType].label, "Given", sentenceOf(text.substr(loadMatch.index, loadMatch[0].length)));
     } else {
       loadType = DEFAULT_LOAD_TYPE;
       add("Load Type", TABLE_12_8_SERVICE_FACTOR[loadType].label, "Assumed");
-      assumptions.push("Load type not specified → assumed Medium shocks (Table 12.8).");
+      assumptions.push(
+        "Load type not specified → assumed Medium shocks (Table 12.8)." +
+          (drivenMachine ? ` The driven machine is a ${drivenMachine}; Cₛ is not changed automatically — state the load type in the question to change it.` : "")
+      );
     }
 
     let hoursPerDay = null;
     let dutyText = null;
+    let dutySrc = null;
     const rangeHrs = text.match(/(\d+(?:\.\d+)?)\s*(?:–|—|-|to)\s*(\d+(?:\.\d+)?)\s*(?:hours|hrs|hr|h)\b/i);
     const singleHrs = text.match(/(\d+(?:\.\d+)?)\s*(?:hours|hrs|hr)\b/i);
-    if (/\bcontinuous(?:ly)?\b|\b24\s*(?:hours|hrs|hr|h)\b|round[\s-]the[\s-]clock/i.test(text)) {
+    const contMatch = text.match(/\bcontinuous(?:ly)?\b|\b24\s*(?:hours|hrs|hr|h)\b|round[\s-]the[\s-]clock/i);
+    const interMatch = text.match(/\bintermittent(?:ly)?\b|\boccasional(?:ly)?\b/i);
+    if (contMatch) {
       hoursPerDay = 24;
       dutyText = "Continuous (> 10 hrs/day)";
+      dutySrc = sentenceOf(contMatch[0]);
     } else if (rangeHrs) {
       hoursPerDay = parseFloat(rangeHrs[2]);
       dutyText = `${rangeHrs[1]}–${rangeHrs[2]} hrs/day`;
-    } else if (/\bintermittent(?:ly)?\b|\boccasional(?:ly)?\b/i.test(text)) {
+      dutySrc = sentenceOf(rangeHrs[0]);
+    } else if (interMatch) {
       hoursPerDay = 3;
       dutyText = "Intermittent (up to 3 hrs/day)";
+      dutySrc = sentenceOf(interMatch[0]);
     } else if (singleHrs) {
       hoursPerDay = parseFloat(singleHrs[1]);
       dutyText = `${hoursPerDay} hrs/day`;
+      dutySrc = sentenceOf(singleHrs[0]);
     }
     const dutyAssumed = hoursPerDay == null;
     if (dutyAssumed) {
@@ -715,18 +855,21 @@
       add("Service Duty", "8–10 hrs/day", "Assumed");
       assumptions.push("Service hours not specified → assumed 8–10 hours/day normal shift (Table 12.8).");
     } else {
-      add("Service Duty", dutyText);
+      add("Service Duty", dutyText, "Given", dutySrc);
+      chip(dutyText, "Given", dutySrc);
     }
 
     // 9. Cutting quality (velocity factor)
     let quality = null;
-    if (/non[\s-]*metallic/i.test(lower)) quality = "non_metallic";
-    else if (/hardened\s+(?:and\s+)?ground|lapped|precision/i.test(lower)) quality = "precision";
-    else if (/accurately\s+cut|\bground\b/i.test(lower)) quality = "accurate";
-    else if (/carefully\s*cut/i.test(lower)) quality = "carefully_cut";
-    else if (/ordinary\s*cut|commercial/i.test(lower)) quality = "ordinary";
-    if (quality) {
-      add("Cutting Quality", { non_metallic: "Non-metallic gears", precision: "Hardened, ground and lapped (precision)", accurate: "Very accurately cut and ground", carefully_cut: "Carefully cut", ordinary: "Ordinary cut" }[quality]);
+    const qMatch =
+      text.match(/non[\s-]*metallic/i) || text.match(/hardened\s+(?:and\s+)?ground|lapped|precision/i) ||
+      text.match(/accurately\s+cut|\bground\b/i) || text.match(/carefully\s*cut/i) || text.match(/ordinary\s*cut|commercial/i);
+    if (qMatch) {
+      const w = qMatch[0].toLowerCase();
+      quality = /non/.test(w) ? "non_metallic" : /hardened|lapped|precision/.test(w) ? "precision" : /accurately|ground/.test(w) ? "accurate" : /carefully/.test(w) ? "carefully_cut" : "ordinary";
+      const label = { non_metallic: "Non-metallic gears", precision: "Hardened, ground and lapped (precision)", accurate: "Very accurately cut and ground", carefully_cut: "Carefully cut", ordinary: "Ordinary cut" }[quality];
+      add("Cutting Quality", label, "Given", sentenceOf(qMatch[0]));
+      chip(label, "Given", sentenceOf(qMatch[0]));
     } else {
       assumptions.push("Gear cutting quality not stated → Cv is chosen from the pitch line velocity (Eq. 12.6(a)–(d), p. 205).");
     }
@@ -734,12 +877,14 @@
     // 10. Service factor given directly, and whether a surface hardness is asked for
     const csMatch = text.match(/\b(?:service\s+factor|Cs|Cₛ)\s*(?:of|is|=|:|as)?\s*(\d+(?:\.\d+)?)\b/i);
     const csGiven = csMatch ? parseFloat(csMatch[1]) : null;
-    if (csGiven != null) add("Service Factor (Cₛ)", `${csGiven}`);
+    if (csGiven != null) add("Service Factor (Cₛ)", `${csGiven}`, "Given", sentenceOf(csMatch[0]));
     const askHardness = /(?:suggest|recommend|specify|find|determine)[^.]*hardness|surface\s+hardness/i.test(text);
 
     return {
       givenItems,
       assumptions,
+      warnings,
+      understood,
       params: {
         powerKw, pinionRpm, gearRpm, gearRpmGiven,
         gearRatio: z1 && z2 ? z2 / z1 : gearRatio,
@@ -767,7 +912,7 @@
     const parsed = parseAndAssumeQuestion(rawText);
     const p = parsed.params;
     const assumptions = parsed.assumptions;
-    const warnings = [];
+    const warnings = [...parsed.warnings];
     const [lewisA, lewisB] = LEWIS_COEFF[p.toothProfile];
 
     // Service factor (Table 12.8, p. 235): Cs given → use it; steady / light / heavy shock stated → table with
@@ -784,6 +929,11 @@
         assumptions.push("The question states continuous duty, but Cₛ = 1.5 is used as the notebook default (Table 12.8, p. 235); give Cₛ in the question to override it.");
       }
     }
+    parsed.understood.push({
+      text: p.csGiven != null ? `Cₛ = ${service.cs}` : `Cₛ = ${service.cs} (Table 12.8)`,
+      tag: p.csGiven != null ? "Given" : service.text.includes("default") ? "Assumed" : "Derived",
+      src: null,
+    });
     const ftNumerator = 1000 * p.powerKw * service.cs;
     if (p.csGiven == null) {
       parsed.givenItems.push({ label: "Service Factor (Cₛ)", value: service.text.replace(/^Cₛ = /, ""), tag: "Assumed" });
@@ -1016,6 +1166,7 @@
     const dutyKey = p.hoursPerDay <= 3 ? "intermittent" : p.hoursPerDay <= 10 ? "normal" : "continuous";
 
     const result = {
+      understood: parsed.understood,
       step1_given: parsed.givenItems,
       step2_velocityRatio: step2,
       step3_weakest: {
