@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spur Gear Design Bot — ForgeAI</title>
+  <meta name="description"
+    content="Autonomous Spur Gear Design assistant following the 12-step Design Data Handbook procedure." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+
+  <link rel="stylesheet" href="spur-gear.css" />
+</head>
+
+<body>
+  <!-- Ambient Background Glow -->
+  <div class="page-ambient" aria-hidden="true">
+    <div class="ambient-orb ambient-orb--blue"></div>
+    <div class="ambient-orb ambient-orb--cyan"></div>
+    <div class="ambient-grid"></div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="index.html" class="brand-link" aria-label="Back to ForgeAI Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2L2 7l10 5 10-5-10-5z" />
+              <path d="M2 17l10 5 10-5" />
+              <path d="M2 12l10 5 10-5" />
+            </svg>
+          </span>
+          <span class="brand-name">Forge<span class="brand-accent">AI</span></span>
+        </a>
+
+        <span class="topbar-divider" aria-hidden="true">/</span>
+
+        <div class="bot-header-title">
+          <span class="bot-header-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+              </path>
+            </svg>
+          </span>
+          <h1>Spur Gear Design Bot</h1>
+          <span class="live-badge">Available</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <a href="index.html" class="btn-ghost-sm">← Back to Suite</a>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle color theme"
+          title="Switch Dark / Light Theme">
+          <span class="theme-icon theme-icon--sun" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-icon theme-icon--moon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace-container">
+    <!-- Prompt Header -->
+    <section class="prompt-section">
+      <div class="prompt-header">
+        <span class="kicker">Autonomous Design Data Handbook Engine · 12-Step Procedure</span>
+        <h2 class="page-heading">Spur Gear <span class="text-gradient">Design Assistant</span></h2>
+        <p class="page-sub">
+          Paste any spur gear design question below. ForgeAI extracts all given values, applies standard Handbook
+          assumptions for any omitted parameters, and solves all 12 steps automatically.
+        </p>
+      </div>
+
+      <!-- Large Centered Input Card -->
+      <div class="input-card">
+        <div class="input-card-top">
+          <label for="questionInput" class="input-label">
+            Paste your Spur Gear Design Question here
+          </label>
+          <div class="input-tools">
+            <button type="button" class="btn-tool" id="loadExampleBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+              Load Example Question
+            </button>
+            <button type="button" class="btn-tool btn-tool--danger" id="clearBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"></path>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+              </svg>
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <textarea id="questionInput" class="question-textarea" rows="7"
+          placeholder="Example: Design a pair of 20° full-depth spur gears to transmit 15 kW at 1440 rpm of the pinion. The gear ratio is 3:1 and the pinion has 18 teeth. The pinion is made of Steel C45 untreated and the gear is made of Cast steel 0.20%C heat treated. Assume medium shocks for 10 hours per day service and carefully cut gears."></textarea>
+
+        <div class="input-card-footer">
+          <div class="parse-status" id="parseStatus">
+            Autonomous Mode: Extracts available data and automatically applies standard DDH assumptions for missing
+            values.
+          </div>
+
+          <button type="button" class="btn-solve" id="solveBtn">
+            <span class="btn-solve-glow" aria-hidden="true"></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+            <span>Solve Design Problem</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Section (Appears immediately after solving) -->
+    <section class="results-section" id="resultsSection" hidden aria-live="polite">
+      <div class="results-toolbar">
+        <div>
+          <span class="kicker">Descriptive University Notebook Solution</span>
+          <h3 class="results-heading">9-Step Design Calculation</h3>
+        </div>
+
+        <div class="export-actions">
+          <button type="button" class="btn-export" id="copySolutionBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            Copy Solution
+          </button>
+          <button type="button" class="btn-export" id="downloadTxtBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Download .TXT
+          </button>
+          <button type="button" class="btn-export btn-export--primary" id="downloadPdfBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            Download PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Verdict Banner -->
+      <div class="verdict-card" id="verdictCard"></div>
+
+      <!-- Recommended Dimensions Strip -->
+      <div class="kpi-strip" id="kpiStrip"></div>
+
+      <!-- 12 Step Cards Container -->
+      <div class="steps-grid" id="stepsGrid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span><strong>ForgeAI</strong> · Spur Gear Design Bot</span>
+      <span>KLE Technological University · Department of Mechanical Engineering | GenAI Activity</span>
+    </div>
+  </footer>
+
+  <script src="spur-gear-engine.js"></script>
+  <script src="spur-gear.js"></script>
+</body>
+
+</html>
