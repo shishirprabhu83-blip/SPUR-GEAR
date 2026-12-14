@@ -38,6 +38,13 @@
     heavy_shocks:  { label: "Heavy shocks",  values: [1.50, 1.80, 2.00] },
   };
 
+  // Table 12.16 — Load-stress factor K (MPa) for a pinion / gear BHN pair.
+  // Fill in the handbook rows as { bhnPinion, bhnGear, K }. While it is empty, K comes from
+  // K = (σes² · sin φ / 1.4)(1/E1 + 1/E2) with σes = 2.75·BHN − 70.
+  const TABLE_12_16 = [
+    // { bhnPinion: 350, bhnGear: 250, K: 1.3741 },
+  ];
+
   // Table 12.2 — Standard Modules (Preferred Series, mm)
   const TABLE_12_2_MODULES = [
     1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 32, 40, 50,
@@ -92,7 +99,6 @@
   const DEFAULT_GEAR_MAT_ID = 6;
   const DEFAULT_LOAD_TYPE = "medium_shocks";
   const DEFAULT_HOURS_PER_DAY = 10;
-  const DEFAULT_QUALITY = "ordinary"; // Standard textbook default: ordinary cut / Class II
   const DEFAULT_FACE_WIDTH_FACTOR = 10;
   const BUCKINGHAM_K3 = 20.67;
 
@@ -137,14 +143,49 @@
     return { y, Y: Math.PI * y, formula: `${A} − ${B} / z` };
   }
 
-  function barthVelocityFactor(v, quality) {
-    if (quality === "ordinary") {
-      return { cv: 3.05 / (3.05 + v), formulaText: "3.05 / (3.05 + v)", desc: "Ordinary cut gears (v ≤ 8 m/s)" };
+  // Velocity factor Cv — Design Data Handbook p. 205, Eq. 12.6(a)–(e)
+  const CV_EQUATIONS = {
+    a: { eq: "12.6(a)", label: "Ordinary cut gears", short: "ordinary cut", range: "v ≤ 8 m/s", inRange: (v) => v <= 8,
+         cv: (v) => 3.05 / (3.05 + v), formula: "3.05 / (3.05 + v)", sub: (v) => `3.05 / (3.05 + ${v})` },
+    b: { eq: "12.6(b)", label: "Carefully cut gears", short: "carefully cut", range: "v ≤ 13 m/s", inRange: (v) => v <= 13,
+         cv: (v) => 4.58 / (4.58 + v), formula: "4.58 / (4.58 + v)", sub: (v) => `4.58 / (4.58 + ${v})` },
+    c: { eq: "12.6(c)", label: "Very accurately cut and ground metallic gears", short: "very accurately cut and ground", range: "6 ≤ v ≤ 20 m/s", inRange: (v) => v >= 6 && v <= 20,
+         cv: (v) => 6.1 / (6.1 + v), formula: "6.1 / (6.1 + v)", sub: (v) => `6.1 / (6.1 + ${v})` },
+    d: { eq: "12.6(d)", label: "Hardened steel, ground and lapped precision gears", short: "precision (hardened, ground and lapped)", range: "v > 20 m/s", inRange: (v) => v > 20,
+         cv: (v) => 5.55 / (5.55 + Math.sqrt(v)), formula: "5.55 / (5.55 + √v)", sub: (v) => `5.55 / (5.55 + √${v})` },
+    e: { eq: "12.6(e)", label: "Non-metallic gears (AGMA)", short: "non-metallic", range: "any v", inRange: () => true,
+         cv: (v) => 0.7625 / (1.0167 + v), formula: "0.7625 / (1.0167 + v)", sub: (v) => `0.7625 / (1.0167 + ${v})` },
+  };
+  const QUALITY_TO_CV = { ordinary: "a", carefully_cut: "b", accurate: "c", precision: "d", non_metallic: "e" };
+
+  // 1) non-metallic → (e); 2) stated quality and v in its range → that equation;
+  // 3) otherwise by v: ≤ 8 → (a), ≤ 13 → (b), ≤ 20 → (c), > 20 → (d); 4) note a stated quality that does not fit.
+  function selectVelocityFactor(v, quality) {
+    const vS = Number(v.toFixed(2));
+    const byV = v <= 8 ? "a" : v <= 13 ? "b" : v <= 20 ? "c" : "d";
+    const band = { a: "v ≤ 8", b: "8 < v ≤ 13", c: "13 < v ≤ 20", d: "v > 20" }[byV];
+    const stated = quality ? QUALITY_TO_CV[quality] : null;
+    let key;
+    let reason;
+    let note = null;
+    if (stated === "e") {
+      key = "e";
+      reason = "non-metallic gears";
+    } else if (stated && CV_EQUATIONS[stated].inRange(v)) {
+      key = stated;
+      reason = `stated: ${CV_EQUATIONS[stated].short}, ${CV_EQUATIONS[stated].range}`;
+    } else {
+      key = byV;
+      reason = band;
+      if (stated) note = `v = ${vS} m/s is outside the range of the stated quality (${CV_EQUATIONS[stated].short}, ${CV_EQUATIONS[stated].range}); Eq. ${CV_EQUATIONS[key].eq} used.`;
     }
-    if (quality === "carefully_cut") {
-      return { cv: 4.58 / (4.58 + v), formulaText: "4.58 / (4.58 + v)", desc: "Carefully cut gears (v ≤ 13 m/s)" };
-    }
-    return { cv: 6.1 / (6.1 + v), formulaText: "6.10 / (6.10 + v)", desc: "Very accurately cut & ground (6–20 m/s)" };
+    const E = CV_EQUATIONS[key];
+    const cv = E.cv(v);
+    return {
+      cv, eq: E.eq, key, label: E.label, range: E.range, formulaText: E.formula,
+      desc: `${E.label} (Eq. ${E.eq}, ${E.range})`, reason, note,
+      text: `v = ${vS} m/s (${reason}) → Eq. ${E.eq}, ${E.short}: Cv = ${E.sub(vS)} = ${cv.toFixed(4)}`,
+    };
   }
 
   // Error e from Table 12.13 (Class II) for the final standard module.
@@ -217,21 +258,21 @@
     return { ...base, method: "table", row, e1, e2, C1, C2, C, interpolated: true };
   }
 
-  // Wear: K = (σes² · sin φ / 1.4)(1/E1 + 1/E2), σes = 2.75·BHN − 70 MPa with the BHN of the softer member.
-  // Cast iron & steel at 20° uses the direct handbook value (Table 12.16).
+  // Wear: K from Table 12.16 for the BHN pair; if the pair is not in the table,
+  // K = (σes² · sin φ / 1.4)(1/E1 + 1/E2) with σes = 2.75·BHN − 70 MPa (BHN of the softer member).
   function calculateWearStressFactorK(mat1, mat2, toothProfile) {
     const phiDeg = toothProfile === "full_14.5" ? 14.5 : 20;
-    const pairKey = [mat1.category, mat2.category].sort().join("|");
     const softer = mat1.bhn <= mat2.bhn ? "Pinion" : "Gear";
     const bhnEff = Math.min(mat1.bhn, mat2.bhn);
-    if (pairKey === "cast_iron|steel" && phiDeg === 20) {
-      return { K: 1.35, sigmaEs: 620, bhnEff, softer, phiDeg, direct: true };
+    const entry = TABLE_12_16.find((r) => r.bhnPinion === mat1.bhn && r.bhnGear === mat2.bhn);
+    if (entry) {
+      return { K: entry.K, sigmaEs: null, bhnEff, softer, phiDeg, source: "table", entry };
     }
     const sigmaEs = Math.max(120, 2.75 * bhnEff - 70);
     const phiRad = (phiDeg * Math.PI) / 180;
     const compliance = 1 / mat1.E + 1 / mat2.E;
     const K = ((sigmaEs * sigmaEs * Math.sin(phiRad)) / 1.4) * compliance;
-    return { K, sigmaEs, bhnEff, softer, phiDeg, direct: false };
+    return { K, sigmaEs, bhnEff, softer, phiDeg, source: "formula", entry: null };
   }
 
   function evaluateModule(moduleMm, params) {
@@ -245,11 +286,11 @@
     const d2 = moduleMm * z2;
     const centerDistance = 0.5 * (d1 + d2);
     const v = (Math.PI * d1 * pinionRpm) / 60000;
-    const barth = barthVelocityFactor(v, quality);
+    const cvSel = selectVelocityFactor(v, quality);
     const ft = (1000 * powerKw * cs) / v;
 
     // Step 6: Induced stress σd' = Ft / (π * Cv * b * y * m)
-    const sigmaDInduced = ft / (Math.PI * barth.cv * b * governingLewisY * moduleMm);
+    const sigmaDInduced = ft / (Math.PI * cvSel.cv * b * governingLewisY * moduleMm);
     const staticSafe = sigmaDInduced <= governingSigmaD;
 
     // Step 7: Buckingham Dynamic Load & Beam Strength Fs
@@ -267,13 +308,14 @@
     const Q = (2 * z2) / (z1 + z2);
     const wearProps = calculateWearStressFactorK(pinionMat, gearMat, toothProfile);
     const fw = d1 * b * Q * wearProps.K;
+    const kReq = fd / (d1 * b * Q); // Fw ≥ Fd  ⇔  K ≥ Fd / (d1·b·Q)
     const wearSafe = fw >= fd;
 
     return {
-      moduleMm, b, d1, d2, centerDistance, v, cv: barth.cv, ft,
+      moduleMm, b, d1, d2, centerDistance, v, cv: cvSel.cv, cvSel, ft,
       sigmaDInduced, staticSafe,
       e, C, errorLookup, cLookup, kv, cb: C * b, fd, fs, dynamicSafe,
-      Q, K: wearProps.K, sigmaEs: wearProps.sigmaEs, bhnEff: wearProps.bhnEff, softerMember: wearProps.softer, phiDeg: wearProps.phiDeg, kDirect: wearProps.direct, fw, wearSafe,
+      Q, K: wearProps.K, sigmaEs: wearProps.sigmaEs, bhnEff: wearProps.bhnEff, softerMember: wearProps.softer, phiDeg: wearProps.phiDeg, kSource: wearProps.source, kEntry: wearProps.entry, kReq, fw, wearSafe,
       allSafe: staticSafe && dynamicSafe && wearSafe,
     };
   }
@@ -460,6 +502,7 @@
     }
 
     let gearRpm = null;
+    let gearRpmGiven = false;
     let gearRatio = null;
     const ratioMatch =
       text.match(/(?:gear|velocity|speed|transmission|reduction)\s*ratio(?:\s*(?:is|of|=|:|as))?\s*(\d+(?:\.\d+)?)(?:\s*:\s*1)?/i) ||
@@ -467,6 +510,7 @@
 
     if (explicitN2 && explicitN2 > 0 && explicitN2 < pinionRpm) {
       gearRpm = explicitN2;
+      gearRpmGiven = true;
       gearRatio = Number((pinionRpm / gearRpm).toFixed(3));
       add("Gear Speed (N₂)", `${gearRpm} rpm`);
       add("Velocity Ratio (i = N₁/N₂)", `${gearRatio}`, "Derived");
@@ -610,6 +654,7 @@
         add(`${Who} Allowable Stress (σd${sub})`, `${mat.sigmaD} MPa (Table 12.7)`, "Assumed");
         if (source) assumptions.push(`σd${sub} not given → σd${sub} = ${mat.sigmaD} MPa from Table 12.7 for ${source}.`);
       }
+      mat.bhnGiven = bhnGiven != null;
       if (bhnGiven != null) {
         mat.bhn = bhnGiven;
         add(`${Who} Hardness (BHN${sub})`, `${bhnGiven} BHN`);
@@ -675,23 +720,32 @@
 
     // 9. Cutting quality (velocity factor)
     let quality = null;
-    if (/precision|ground|very accurately cut/i.test(lower)) quality = "precision";
+    if (/non[\s-]*metallic/i.test(lower)) quality = "non_metallic";
+    else if (/hardened\s+(?:and\s+)?ground|lapped|precision/i.test(lower)) quality = "precision";
+    else if (/accurately\s+cut|\bground\b/i.test(lower)) quality = "accurate";
     else if (/carefully\s*cut/i.test(lower)) quality = "carefully_cut";
     else if (/ordinary\s*cut|commercial/i.test(lower)) quality = "ordinary";
-    if (!quality) {
-      quality = DEFAULT_QUALITY;
-      assumptions.push("Gear cutting quality not specified → assumed Ordinary cut gears (Cv = 3.05 / (3.05 + v)) and Class II tooth error 'e' from Table 12.13.");
+    if (quality) {
+      add("Cutting Quality", { non_metallic: "Non-metallic gears", precision: "Hardened, ground and lapped (precision)", accurate: "Very accurately cut and ground", carefully_cut: "Carefully cut", ordinary: "Ordinary cut" }[quality]);
+    } else {
+      assumptions.push("Gear cutting quality not stated → Cv is chosen from the pitch line velocity (Eq. 12.6(a)–(d), p. 205).");
     }
+
+    // 10. Service factor given directly, and whether a surface hardness is asked for
+    const csMatch = text.match(/\b(?:service\s+factor|Cs|Cₛ)\s*(?:of|is|=|:|as)?\s*(\d+(?:\.\d+)?)\b/i);
+    const csGiven = csMatch ? parseFloat(csMatch[1]) : null;
+    if (csGiven != null) add("Service Factor (Cₛ)", `${csGiven}`);
+    const askHardness = /(?:suggest|recommend|specify|find|determine)[^.]*hardness|surface\s+hardness/i.test(text);
 
     return {
       givenItems,
       assumptions,
       params: {
-        powerKw, pinionRpm, gearRpm,
+        powerKw, pinionRpm, gearRpm, gearRpmGiven,
         gearRatio: z1 && z2 ? z2 / z1 : gearRatio,
         z1, z2, z1Given, centerDistance,
         toothProfile, pinionMat, gearMat, loadType, loadAssumed, hoursPerDay, dutyAssumed,
-        quality, faceWidthFactor,
+        quality, faceWidthFactor, csGiven, askHardness,
       },
     };
   }
@@ -716,13 +770,24 @@
     const warnings = [];
     const [lewisA, lewisB] = LEWIS_COEFF[p.toothProfile];
 
-    const service = getServiceFactor(p.loadType, p.hoursPerDay);
+    // Service factor (Table 12.8, p. 235): Cs given → use it; steady / light / heavy shock stated → table with
+    // the duty; otherwise Cs = 1.5 (medium shock, 8–10 hrs/day), the notebook default — even for continuous duty.
+    let service;
+    if (p.csGiven != null) {
+      service = { cs: p.csGiven, bucket: "given", text: `Cₛ = ${p.csGiven} (given in the question)` };
+    } else if (!p.loadAssumed && p.loadType !== "medium_shocks") {
+      const t = getServiceFactor(p.loadType, p.hoursPerDay);
+      service = { cs: t.cs, bucket: t.bucket, text: `Cₛ = ${t.cs} (Table 12.8, p. 235: ${TABLE_12_8_SERVICE_FACTOR[p.loadType].label}, ${t.bucket})` };
+    } else {
+      service = { cs: 1.5, bucket: "8–10 hrs/day (Normal Shift)", text: "Cₛ = 1.5 (Table 12.8, p. 235: medium shock, 8–10 hrs/day — default)" };
+      if (p.hoursPerDay > 10 && !p.dutyAssumed) {
+        assumptions.push("The question states continuous duty, but Cₛ = 1.5 is used as the notebook default (Table 12.8, p. 235); give Cₛ in the question to override it.");
+      }
+    }
     const ftNumerator = 1000 * p.powerKw * service.cs;
-    parsed.givenItems.push({
-      label: "Service Factor (Cₛ)",
-      value: `${service.cs} (Table 12.8: ${TABLE_12_8_SERVICE_FACTOR[p.loadType].label}, ${service.bucket})`,
-      tag: p.loadAssumed || p.dutyAssumed ? "Assumed" : "Derived",
-    });
+    if (p.csGiven == null) {
+      parsed.givenItems.push({ label: "Service Factor (Cₛ)", value: service.text.replace(/^Cₛ = /, ""), tag: "Assumed" });
+    }
 
     // Lewis values, weaker member and evaluateModule() inputs for a given pair of teeth
     function memberSetup(z1, z2) {
@@ -749,7 +814,7 @@
     let checks;
     let step2;
     let step5;
-    let caseBNote = null;
+    let assumeM1 = null; // Case B: weakest member found with m = 1 assumed
     let nextSafeModule = null;
 
     if (!caseB) {
@@ -758,7 +823,7 @@
       const vCoeff = (Math.PI * p.z1 * p.pinionRpm) / 60000; // v = vCoeff * m
       const lewisResidual = (mVal) => {
         const vVal = vCoeff * mVal;
-        const { cv } = barthVelocityFactor(vVal, p.quality);
+        const { cv } = selectVelocityFactor(vVal, p.quality);
         return Math.PI * setup.governingMat.sigmaD * cv * (p.faceWidthFactor * mVal) * setup.governingLewis.y * mVal - ftNumerator / vVal;
       };
       let low = 0.05;
@@ -771,7 +836,7 @@
       }
       const mPrelim = high;
       const vPrelim = vCoeff * mPrelim;
-      const barthPrelim = barthVelocityFactor(vPrelim, p.quality);
+      const barthPrelim = selectVelocityFactor(vPrelim, p.quality);
       const selectedModule = TABLE_12_2_MODULES.find((mod) => mod >= mPrelim) || TABLE_12_2_MODULES[TABLE_12_2_MODULES.length - 1];
       checks = evaluateModule(selectedModule, setup.evalParams);
       if (!checks.allSafe) {
@@ -802,63 +867,39 @@
       step5 = {
         mode: "teeth", powerKw: p.powerKw, cs: service.cs, ftNumerator, vCoeff,
         cvFormula: barthPrelim.formulaText, mPrelim, vPrelim, cvPrelim: barthPrelim.cv,
-        ftPrelim: ftNumerator / vPrelim, selectedModule, trials: null,
+        ftPrelim: ftNumerator / vPrelim, selectedModule, trials: null, cvSelPrelim: barthPrelim,
       };
     } else {
-      // ---------------- Case B: centre distance known → d1, d2 and v known ----------------
+      // ---------------- Case B: centre distance given, z1 not given (notebook method) ----------------
+      // Step 2: d1 + d2 = 2·Cd, d2 = i·d1 → d1 = 2·Cd/(1 + i); v = π·d1·n1/60000 is known.
       const i = p.gearRatio;
       const a = p.centerDistance;
       const d1 = (2 * a) / (1 + i);
       const d2 = i * d1;
       const v = (Math.PI * d1 * p.pinionRpm) / 60000;
-      const barth = barthVelocityFactor(v, p.quality);
+      const cvSel = selectVelocityFactor(v, p.quality);
       const ft = ftNumerator / v;
-      const sd1 = p.pinionMat.sigmaD;
-      const sd2 = p.gearMat.sigmaD;
 
-      // Weakest member with z = d/m: σd·y = σd·(A − B·m/d), linear in m.
-      const weakerAt = (mVal) => (sd1 * (lewisA - (lewisB * mVal) / d1) <= sd2 * (lewisA - (lewisB * mVal) / d2) ? "Pinion" : "Gear");
-      const slope = lewisB * (sd1 / d1 - sd2 / d2);
-      const crossover = Math.abs(slope) > 1e-12 ? (lewisA * (sd1 - sd2)) / slope : null;
-      const exprP = `σd₁·y₁ = ${sd1} × (${lewisA} − ${lewisB}·m / ${num(d1)})`;
-      const exprG = `σd₂·y₂ = ${sd2} × (${lewisA} − ${lewisB}·m / ${num(d2)})`;
-      if (crossover === null || crossover <= 0) {
-        caseBNote = `With z₁ = d₁/m and z₂ = d₂/m: ${exprP}, ${exprG}. The ${weakerAt(1)} has the lower σd·y for every module m > 0, so the ${weakerAt(1)} is the weaker member.`;
-      } else {
-        caseBNote = `With z₁ = d₁/m and z₂ = d₂/m: ${exprP}, ${exprG}. The two are equal at m = ${crossover.toFixed(3)} mm; for m < ${crossover.toFixed(3)} mm the ${weakerAt(crossover / 2)} is weaker, for m > ${crossover.toFixed(3)} mm the ${weakerAt(crossover * 2)} is weaker.`;
-      }
-
-      // Lewis: Ft = σd·Cv·b·π·y·m with b = k·m, y = A − B·m/d (weaker member at that m)
-      const capacity = (mVal) => {
-        const y1 = lewisA - (lewisB * mVal) / d1;
-        const y2 = lewisA - (lewisB * mVal) / d2;
-        return Math.min(sd1 * y1, sd2 * y2) * barth.cv * (p.faceWidthFactor * mVal) * Math.PI * mVal;
+      // Step 3: weakest member with m = 1 assumed (z1 = d1, z2 = d2)
+      const m1 = memberSetup(d1, d2);
+      assumeM1 = {
+        z1: d1, z2: d2,
+        y1: m1.lewisPinion.y, y2: m1.lewisGear.y,
+        s1y: m1.pinionStrength, s2y: m1.gearStrength,
+        weakerMember: m1.weakerMember,
       };
-      const mMax = (lewisA * d1) / lewisB; // y1 → 0 beyond this
-      let mPrelim = null;
-      let lo = 0.01;
-      let hi = null;
-      for (let mm = 0.05; mm < mMax; mm += 0.05) {
-        if (capacity(mm) >= ft) { hi = mm; break; }
-        lo = mm;
-      }
-      if (hi !== null) {
-        for (let k = 0; k < 80; k++) {
-          const mid = 0.5 * (lo + hi);
-          if (capacity(mid) >= ft) hi = mid;
-          else lo = mid;
-        }
-        mPrelim = hi;
-      } else {
-        mPrelim = TABLE_12_2_MODULES[0];
-        warnings.push(`The Lewis capacity never reaches Ft = ${ft.toFixed(2)} N for d₁ = ${num(d1)} mm: the given centre distance is too small for this power and these materials.`);
-      }
 
-      // Trials: next standard modules with whole z1 = d1/m and z2 = d2/m
+      // Step 5: Lewis with b = k·m and y from Step 3 → m² = Ft / (π·σd·k·y·Cv)
+      const sigmaW = m1.governingMat.sigmaD;
+      const yW = m1.governingLewis.y;
+      const mSquared = ft / (Math.PI * sigmaW * p.faceWidthFactor * yW * cvSel.cv);
+      const mCalc = Math.sqrt(mSquared);
+
+      // Next standard modules (Table 12.2): z1 = d1/m must be whole; then recalculate y and check σd' ≤ σd.
       const trials = [];
       let chosen = null;
       for (const mod of TABLE_12_2_MODULES) {
-        if (mod < mPrelim - 1e-9) continue;
+        if (mod < mCalc - 1e-9) continue;
         const z1r = d1 / mod;
         const z2r = d2 / mod;
         if (!isWhole(z1r) || !isWhole(z2r)) {
@@ -868,21 +909,29 @@
         const z1 = Math.round(z1r);
         const z2 = Math.round(z2r);
         const st = memberSetup(z1, z2);
-        const cap = st.governingMat.sigmaD * barth.cv * (p.faceWidthFactor * mod) * Math.PI * st.governingLewis.y * mod;
-        const ok = cap >= ft;
-        trials.push({ m: mod, z1, z2, whole: true, weaker: st.weakerMember, sigmaD: st.governingMat.sigmaD, y: st.governingLewis.y, capacity: cap, ok });
-        if (ok) { chosen = { m: mod, z1, z2 }; break; }
+        const b = p.faceWidthFactor * mod;
+        const sigmaInduced = ft / (Math.PI * cvSel.cv * b * st.governingLewis.y * mod);
+        const ok = sigmaInduced <= st.governingMat.sigmaD;
+        trials.push({
+          m: mod, z1, z2, whole: true, b,
+          y1: st.lewisPinion.y, y2: st.lewisGear.y, s1y: st.pinionStrength, s2y: st.gearStrength,
+          weaker: st.weakerMember, sigmaInduced, sigmaAllow: st.governingMat.sigmaD, ok,
+        });
+        if (ok) {
+          chosen = { m: mod, z1, z2 };
+          break;
+        }
       }
       if (!chosen) {
         const lastWhole = [...trials].reverse().find((t) => t.whole);
         if (lastWhole) {
           chosen = { m: lastWhole.m, z1: lastWhole.z1, z2: lastWhole.z2 };
-          warnings.push(`No standard module with a whole z₁ = d₁/m satisfies the Lewis equation; m = ${lastWhole.m} mm is the largest one tried.`);
+          warnings.push(`No standard module with a whole z₁ = d₁/m satisfies σd' ≤ σd; m = ${lastWhole.m} mm is the largest one tried.`);
         } else {
-          const mod = TABLE_12_2_MODULES.find((x) => x >= mPrelim) || TABLE_12_2_MODULES[TABLE_12_2_MODULES.length - 1];
+          const mod = TABLE_12_2_MODULES.find((x) => x >= mCalc) || TABLE_12_2_MODULES[TABLE_12_2_MODULES.length - 1];
           const z1 = Math.max(1, Math.round(d1 / mod));
           chosen = { m: mod, z1, z2: Math.round(z1 * i) };
-          warnings.push(`d₁ = ${num(d1)} mm is not a whole multiple of any standard module ≥ ${mPrelim.toFixed(3)} mm, so z₁ is rounded to ${z1} and the centre distance changes from the given ${a} mm.`);
+          warnings.push(`d₁ = ${num(d1)} mm is not a whole multiple of any standard module ≥ ${mCalc.toFixed(3)} mm, so z₁ is rounded to ${z1} and the centre distance changes from the given ${a} mm.`);
         }
       }
 
@@ -901,24 +950,23 @@
         }
       }
 
-      parsed.givenItems.push(
-        { label: "Pitch Diameters (d₁ / d₂)", value: `${num(d1)} mm / ${num(d2)} mm (from a and i)`, tag: "Derived" },
-        { label: "Pitch Line Velocity (v)", value: `${v.toFixed(2)} m/s`, tag: "Derived" }
-      );
       step2 = {
-        mode: "centre", n1: p.pinionRpm, n2: p.gearRpm, i, z1: chosen.z1, z2: chosen.z2, z1Given: false,
+        mode: "centre", n1: p.pinionRpm, n2: p.gearRpm, n2Given: p.gearRpmGiven, i, z1: chosen.z1, z2: chosen.z2, z1Given: false,
         a, d1Known: d1, d2Known: d2, vKnown: v, consistencyNote: null,
       };
       step5 = {
         mode: "centre", powerKw: p.powerKw, cs: service.cs, ftNumerator, vCoeff: null,
-        cvFormula: barth.formulaText, mPrelim, vPrelim: v, cvPrelim: barth.cv, ftPrelim: ft,
-        selectedModule: chosen.m, d1Known: d1, lewisA, lewisB, trials,
+        cvFormula: cvSel.formulaText, cvSelPrelim: cvSel, mPrelim: mCalc, mSquared, vPrelim: v, cvPrelim: cvSel.cv, ftPrelim: ft,
+        sigmaW, yW, weakerAtM1: m1.weakerMember,
+        selectedModule: chosen.m, d1Known: d1, d2Known: d2, lewisA, lewisB, trials,
+        weakerChanged: setup.weakerMember !== m1.weakerMember,
       };
     }
 
-    // Part 3 — velocity factor range
-    if (p.quality === "ordinary" && checks.v > 10) {
-      assumptions.push(`Cv = 3.05 / (3.05 + v) (ordinary cut) is used. v = ${checks.v.toFixed(2)} m/s exceeds the usual range for ordinary-cut gears; check the Cv formula with the handbook.`);
+    // Velocity factor actually used (and a stated quality that does not fit v)
+    if (checks.cvSel.note) assumptions.push(checks.cvSel.note);
+    if (checks.kSource === "formula") {
+      assumptions.push(`K from formula, Table 12.16 not loaded: K = (σes² · sin φ / 1.4)(1/E₁ + 1/E₂), σes = 2.75·BHN − 70 (BHN of the softer member).`);
     }
     // Table 12.12 has no row for this material pair
     if (checks.cLookup.method === "formula") {
@@ -934,19 +982,30 @@
     }
 
     // Wear fails → surface hardness needed for Fw = Fd: K = Fd/(d1·b·Q), σes = √(1.4K / (sin φ (1/E1 + 1/E2))), BHN = (σes + 70)/2.75
+    // Suggested hardness (wear not safe, BHN not given, or asked for): first Table 12.16 entry with K ≥ K_required,
+    // otherwise from the formula.
     let hardness = null;
-    if (!checks.wearSafe && !checks.kDirect) {
-      const kReq = checks.fd / (checks.d1 * checks.b * checks.Q);
+    const bhnMissing = !p.pinionMat.bhnGiven || !p.gearMat.bhnGiven;
+    if (!checks.wearSafe || bhnMissing || p.askHardness) {
+      const kReq = checks.kReq;
+      const tableEntry = TABLE_12_16.find((r) => r.K >= kReq) || null;
       const compliance = 1 / p.pinionMat.E + 1 / p.gearMat.E;
       const sigmaEsReq = Math.sqrt((1.4 * kReq) / (Math.sin((checks.phiDeg * Math.PI) / 180) * compliance));
-      hardness = { kReq, sigmaEsReq, bhnReq: Math.ceil((sigmaEsReq + 70) / 2.75) };
+      hardness = {
+        kReq, tableEntry, sigmaEsReq, bhnReq: Math.ceil((sigmaEsReq + 70) / 2.75), asked: p.askHardness,
+        text: tableEntry
+          ? `K ≥ ${kReq.toFixed(5)} → choose K = ${tableEntry.K} (Table 12.16) → pinion BHN ${tableEntry.bhnPinion}, gear BHN ${tableEntry.bhnGear}`
+          : `K ≥ ${kReq.toFixed(4)} MPa → σes = √(1.4K / (sin ${checks.phiDeg}° (1/E₁ + 1/E₂))) = ${sigmaEsReq.toFixed(1)} MPa → BHN ≥ (σes + 70)/2.75 = ${Math.ceil((sigmaEsReq + 70) / 2.75)} (formula; Table 12.16 not loaded)`,
+      };
     }
 
     let verdictText;
     if (checks.allSafe) {
       verdictText = "The gears are safe under static, dynamic and wear loading.";
-    } else if (checks.staticSafe && checks.dynamicSafe && hardness) {
-      verdictText = `The gears are safe in static and dynamic loading but NOT SAFE in wear. Recommended action: surface-harden the gears to at least ${hardness.bhnReq} BHN (K = Fd / (d₁·b·Q) = ${hardness.kReq.toFixed(4)} MPa → σes = ${hardness.sigmaEsReq.toFixed(1)} MPa).`;
+    } else if (checks.staticSafe && checks.dynamicSafe && !checks.wearSafe && hardness) {
+      verdictText = hardness.tableEntry
+        ? `The gears are safe in static and dynamic loading but NOT SAFE in wear. Recommended action: increase the hardness to pinion BHN ${hardness.tableEntry.bhnPinion} / gear BHN ${hardness.tableEntry.bhnGear} (Table 12.16, K = ${hardness.tableEntry.K}).`
+        : `The gears are safe in static and dynamic loading but NOT SAFE in wear. Recommended action: surface-harden the gears to at least ${hardness.bhnReq} BHN (K = Fd / (d₁·b·Q) = ${hardness.kReq.toFixed(4)} MPa → σes = ${hardness.sigmaEsReq.toFixed(1)} MPa).`;
     } else if (nextSafeModule) {
       verdictText = `The gears are NOT SAFE under all loading conditions. Recommended action: Increase the standard module to m = ${nextSafeModule} mm.`;
     } else {
@@ -970,7 +1029,7 @@
         weakerMember: setup.weakerMember,
         governingMat: setup.governingMat,
         governingLewis: setup.governingLewis,
-        caseBNote,
+        assumeM1,
       },
       step4_assumptions: {
         cs: service.cs,
@@ -979,7 +1038,9 @@
         loadAssumed: p.loadAssumed,
         dutyAssumed: p.dutyAssumed,
         faceWidthFactor: p.faceWidthFactor,
-        qualityDesc: barthVelocityFactor(checks.v, p.quality).desc,
+        qualityDesc: checks.cvSel.desc,
+        csText: service.text,
+        cvText: checks.cvSel.text,
         extraAssumptions: assumptions,
       },
       step5_moduleCalc: step5,
@@ -1020,6 +1081,24 @@
         e: checks.e,
         C: checks.C,
         weaker: setup.weakerMember,
+        weakerAtM1: assumeM1 ? assumeM1.weakerMember : null,
+        y1AtM1: assumeM1 ? assumeM1.y1 : null,
+        y2AtM1: assumeM1 ? assumeM1.y2 : null,
+        mCalc: step5.mPrelim,
+        ft: checks.ft,
+        cv: checks.cv,
+        cvEq: checks.cvSel.eq,
+        y1: setup.lewisPinion.y,
+        y2: setup.lewisGear.y,
+        sigmaInduced: checks.sigmaDInduced,
+        staticSafe: checks.staticSafe,
+        fd: checks.fd,
+        fs: checks.fs,
+        dynamicSafe: checks.dynamicSafe,
+        Q: checks.Q,
+        kReq: checks.kReq,
+        K: checks.K,
+        wearSafe: checks.wearSafe,
       },
     };
   }
@@ -1028,6 +1107,8 @@
     TABLE_12_7_MATERIALS,
     TABLE_12_8_SERVICE_FACTOR,
     TABLE_12_2_MODULES,
+    TABLE_12_16,
+    selectVelocityFactor,
     solveQuestionAutonomously,
   };
 

@@ -122,8 +122,8 @@
         `   = ${ftS} + (${c.kv.toFixed(2)} × ${cbFt.toFixed(2)}) / (${c.kv.toFixed(2)} + ${Math.sqrt(cbFt).toFixed(2)})`,
         `   = ${ftS} + ${(c.fd - c.ft).toFixed(2)} = ${c.fd.toFixed(2)} N`,
       ],
-      fsLine: `Fs = σd·b·π·y·m = ${s3.governingMat.sigmaD} × ${c.b} × π × ${s3.governingLewis.y.toFixed(4)} × ${c.moduleMm} = ${c.fs.toFixed(2)} N`,
-      verdict: c.dynamicSafe ? "Fs ≥ Fd → Safe" : "Fs < Fd → Not safe",
+      fsLine: `(Eq. 12.16, p. 208): Fs = σd·b·π·y·m = ${s3.governingMat.sigmaD} × ${c.b} × π × ${s3.governingLewis.y.toFixed(4)} × ${c.moduleMm} = ${c.fs.toFixed(2)} N`,
+      verdict: c.dynamicSafe ? "Fs ≥ Fd → Satisfied; the gears are safe in dynamic loading." : "Fs < Fd → Not satisfied; the gears are NOT safe in dynamic loading.",
     };
   }
 
@@ -153,39 +153,253 @@
         <div class="formula-box">Beam strength ${w.fsLine}<br>${w.verdict}</div>`;
   }
 
-  // Step 2 / 5 / 8 working lines that depend on how the question was posed (shared by page and report).
+  // Working lines that depend on how the question was posed (shared by the page and the .TXT report).
+  // Centre distance given → the full notebook method, Steps 2–9.
   function caseWorking(res) {
+    const s2 = res.step2_velocityRatio;
+    const s3 = res.step3_weakest;
+    const s4 = res.step4_assumptions;
+    const s5 = res.step5_moduleCalc;
+    const c = res.checks;
+    const s9 = res.step9_conclusion;
+    const out = { notebook: s2.mode === "centre" };
+
+    out.wear =
+      c.kSource === "table"
+        ? `K for BHN₁ = ${s3.pinionMat.bhn}, BHN₂ = ${s3.gearMat.bhn} (Table 12.16) = ${c.K} MPa`
+        : `σes = 2.75 × BHN − 70 = 2.75 × ${c.bhnEff} − 70 = ${num(c.sigmaEs, 2)} MPa (BHN of the softer member, ${c.softerMember}) → K = (σes² · sin ${c.phiDeg}° / 1.4)(1/E₁ + 1/E₂) = ${c.K.toFixed(4)} MPa (K from formula, Table 12.16 not loaded)`;
+
+    if (!out.notebook) {
+      out.step2 = [`i = N₁ / N₂ = z₂ / z₁ = ${s2.n1} / ${s2.n2} = ${s2.i.toFixed(3)}   ⇒   z₂ = i × z₁ = ${s2.i.toFixed(3)} × ${s2.z1} = ${s2.z2} teeth`];
+      if (s2.consistencyNote) out.step2.push(s2.consistencyNote);
+      return out;
+    }
+
+    const i = s2.i;
+    const d1 = s2.d1Known;
+    const d2 = s2.d2Known;
+    const A = s5.lewisA;
+    const B = s5.lewisB;
+    const k = s4.faceWidthFactor;
+    const m = s5.selectedModule;
+    const m1 = s3.assumeM1;
+    const subOf = (who) => (who === "Pinion" ? "₁" : "₂");
+    const wM1 = subOf(s5.weakerAtM1);
+    const wFin = subOf(s3.weakerMember);
+    const sigmaFin = s3.governingMat.sigmaD;
+    const yFin = s3.governingLewis.y;
+    const cvS = s5.cvSelPrelim;
+
+    out.titles = {
+      2: "Velocity Ratio, Diameters and Teeth",
+      3: "Identify the Weakest Member (σd·y)",
+      4: "Assumptions",
+      5: "Module Calculation (Lewis Equation)",
+      6: "Check for Static Loading",
+      7: "Check for Dynamic Loading (Eq. 12.12a, p. 207)",
+      8: `Check for Wear Loading (based on pinion values)`,
+      9: "Final Conclusion",
+    };
+
+    out.step2 = [
+      `i = n₁/n₂ = d₂/d₁ = z₂/z₁ = ${num(i)}`,
+      s2.n2Given ? `n₂ = ${num(s2.n2, 2)} rpm (given)` : `n₂ = n₁ / i = ${s2.n1} / ${num(i)} = ${num(s2.n2, 2)} rpm`,
+      `d₂ = ${num(i)}·d₁,  z₂ = ${num(i)}·z₁`,
+      `(d₁ + d₂) / 2 = Cd → d₁ + d₂ = 2 × ${num(s2.a)} = ${num(2 * s2.a)} mm`,
+      `d₁ = 2·Cd / (1 + i) = ${num(2 * s2.a)} / ${num(1 + i)} = ${num(d1)} mm,  d₂ = i·d₁ = ${num(i)} × ${num(d1)} = ${num(d2)} mm`,
+    ];
+
+    out.step3 = [
+      `y = ${A} − ${B}/z (${s3.toothProfileLabel}, Design Data Handbook)`,
+      `z₁ = d₁/m,  z₂ = d₂/m`,
+      `Assume module m = 1 → z₁ = ${num(m1.z1)},  z₂ = ${num(m1.z2)}`,
+      `y₁ = ${A} − ${B}/${num(m1.z1)} = ${num(m1.y1, 5)}`,
+      `y₂ = ${A} − ${B}/${num(m1.z2)} = ${num(m1.y2, 5)}`,
+      `σd₁·y₁ = ${s3.pinionMat.sigmaD} × ${num(m1.y1, 5)} = ${m1.s1y.toFixed(3)}`,
+      `σd₂·y₂ = ${s3.gearMat.sigmaD} × ${num(m1.y2, 5)} = ${m1.s2y.toFixed(3)}`,
+    ];
+    out.step3Conclusion =
+      m1.weakerMember === "Pinion"
+        ? "Since σd₁·y₁ is less than σd₂·y₂, the design is based on the pinion (the pinion is weaker)."
+        : "Since σd₂·y₂ is less than σd₁·y₁, the design is based on the gear (the gear is weaker).";
+
+    out.step4 = [
+      `Service factor ${s4.csText}.`,
+      `Face width b = ${k}m (handbook range 9.5m ≤ b ≤ 12.5m, Eq. 12.5(f), p. 205).`,
+      "m = 1 assumed ONLY to find y for the weakest member and for the first Lewis trial.",
+      `Velocity factor Cv from Eq. 12.6(a)–(e), p. 205: ${cvS.text}.`,
+      "Tooth error e from Table 12.13 (p. 237), Class II (carefully cut gears).",
+      ...s4.extraAssumptions.filter((a) => !/^Face width b not specified/.test(a)),
+    ];
+
+    const trialLines = s5.trials.map((t) => {
+      if (!t.whole) return `m = ${t.m} mm (Table 12.2, p. 229) → z₁ = d₁/m = ${num(d1)}/${t.m} = ${num(t.z1, 3)} is not a whole number → take the next standard module`;
+      if (!t.ok) return `m = ${t.m} mm → z₁ = ${num(d1)}/${t.m} = ${t.z1} (whole ✓), but σd' = ${t.sigmaInduced.toFixed(2)} MPa > σd = ${t.sigmaAllow} MPa → take the next standard module`;
+      return `Next higher standard module (Table 12.2, p. 229) → m = ${t.m} mm;  z₁ = d₁/m = ${num(d1)}/${t.m} = ${t.z1} (whole number ✓)`;
+    });
+    const fin = s5.trials.find((t) => t.whole && t.ok);
+    out.step5 = [
+      "Fₜ = 1000·P·Cₛ / v   (Eq. 12.7(a), p. 205, P in kW)",
+      `v = π·d₁·n₁ / (60 × 1000) = π × ${num(d1)} × ${s2.n1} / 60000 = ${s5.vPrelim.toFixed(2)} m/s   (v is known here because d₁ is known)`,
+      `Fₜ = 1000 × ${s5.powerKw} × ${s5.cs} / ${s5.vPrelim.toFixed(2)} = ${s5.ftPrelim.toFixed(2)} N`,
+      `Cv: ${cvS.text}`,
+      `Lewis (Eq. 12.5(a), p. 205): Fₜ = π·σd·Cv·b·y·m, with b = ${k}m and y = y${wM1} = ${num(s5.yW, 5)} (Step 3)`,
+      `${s5.ftPrelim.toFixed(2)} = π × ${s5.sigmaW} × ${k}m × ${num(s5.yW, 5)} × m × ${cvS.cv.toFixed(4)}`,
+      `m² = Fₜ / (π·σd·${k}·y·Cv) = ${s5.ftPrelim.toFixed(2)} / (π × ${s5.sigmaW} × ${k} × ${num(s5.yW, 5)} × ${cvS.cv.toFixed(4)}) = ${s5.mSquared.toFixed(3)}  →  m = ${s5.mPrelim.toFixed(3)} mm`,
+      ...trialLines,
+      `m = ${m} mm,  b = ${k}m = ${c.b} mm,  d₁ = ${num(c.d1)} mm,  d₂ = ${num(c.d2)} mm`,
+      `z₁ = d₁/m = ${s2.z1},  z₂ = d₂/m = ${s2.z2}`,
+      "Recalculate y₁ and y₂, because m = 1 was assumed:",
+      `y₁ = ${A} − ${B}/${s2.z1} = ${num(s3.lewisPinion.y, 5)},  y₂ = ${A} − ${B}/${s2.z2} = ${num(s3.lewisGear.y, 5)}`,
+      `σd₁·y₁ = ${s3.pinionStrength.toFixed(2)},  σd₂·y₂ = ${s3.gearStrength.toFixed(2)} → ` +
+        (s5.weakerChanged
+          ? `the weaker member changes to the ${s3.weakerMember.toLowerCase()}; continue with the ${s3.weakerMember.toLowerCase()}`
+          : `the ${s3.weakerMember.toLowerCase()} is still the weaker member`),
+      "Note: v depends on d₁, which is fixed by the centre distance, so Cv does not change with m in this path.",
+    ];
+    out.step5Fin = fin || null;
+
+    out.step6 = [
+      `Fₜ = π·σd'·Cv·b·y·m  →  σd' = Fₜ / (π·Cv·b·y${wFin}·m)`,
+      `σd' = ${c.ft.toFixed(2)} / (π × ${c.cv.toFixed(4)} × ${c.b} × ${num(yFin, 5)} × ${m}) = ${c.sigmaDInduced.toFixed(2)} MPa`,
+      c.staticSafe
+        ? `σd' ≤ σd${wFin} (${sigmaFin} MPa) → The gears are safe in static loading.`
+        : `σd' > σd${wFin} (${sigmaFin} MPa) → The gears are NOT safe in static loading.`,
+    ];
+
+    out.step8 = [
+      `Fw = d₁·b·Q·K, with d₁ = m·z₁ = ${m} × ${s2.z1} = ${num(c.d1)} mm, b = ${c.b} mm`,
+      `Q = 2·d₂/(d₁ + d₂) = 2·z₂/(z₁ + z₂) = 2 × ${num(c.d2)} / (${num(c.d1)} + ${num(c.d2)}) = ${num(c.Q, 4)}`,
+      "Condition Fw ≥ Fd → K ≥ Fd / (d₁·b·Q)",
+      `K_required = ${c.fd.toFixed(2)} / (${num(c.d1)} × ${c.b} × ${num(c.Q, 4)}) = ${c.kReq.toFixed(5)} MPa`,
+      out.wear,
+      c.wearSafe
+        ? `K = ${num(c.K, 5)} ≥ K_required = ${c.kReq.toFixed(5)} → Safe in wear.`
+        : `K = ${num(c.K, 5)} < K_required = ${c.kReq.toFixed(5)} → Not safe in wear; increase the hardness.`,
+      ...(s9.hardness ? [`Suggested hardness: ${s9.hardness.text}`] : []),
+    ];
+
+    const aCheck = (m * (s2.z1 + s2.z2)) / 2;
+    out.step9 = [
+      `m = ${m} mm,  b = ${c.b} mm,  z₁ = ${s2.z1},  z₂ = ${s2.z2}`,
+      `d₁ = ${num(c.d1)} mm,  d₂ = ${num(c.d2)} mm`,
+      `Centre distance: m(z₁ + z₂)/2 = ${m} × (${s2.z1} + ${s2.z2}) / 2 = ${num(aCheck)} mm ${Math.abs(aCheck - s2.a) < 1e-6 ? "✓" : "✗"} (given ${num(s2.a)} mm)`,
+      `n₂ = ${num(s2.n2, 2)} rpm`,
+      `Cv: Eq. ${c.cvSel.eq} (${c.cvSel.label.toLowerCase()})`,
+      `Static: ${c.staticSafe ? "safe" : "NOT safe"} · Dynamic: ${c.dynamicSafe ? "safe" : "NOT safe"} · Wear: ${c.wearSafe ? "safe" : "NOT safe"}`,
+      ...(s9.hardness && (s9.hardness.asked || !c.wearSafe) ? [`Suggested hardness: ${s9.hardness.text}`] : []),
+    ];
+    return out;
+  }
+
+  // Plain-text report for the centre-distance (notebook) path.
+  function notebookReport(res, cw, w7) {
+    const s1 = res.step1_given;
+    const c = res.checks;
+    const s9 = res.step9_conclusion;
+    const ind = (arr, pad = "  ") => arr.map((l) => pad + l);
+    return [
+      "======================================================================",
+      "FORGEAI — SPUR GEAR DESIGN (UNIVERSITY NOTEBOOK SOLUTION)",
+      "======================================================================",
+      "",
+      "Step 1: Given Data",
+      ...s1.map((g) => `  - ${g.label}: ${g.value} [${g.tag}]`),
+      "",
+      `Step 2: ${cw.titles[2]}`,
+      ...ind(cw.step2),
+      "",
+      `Step 3: ${cw.titles[3]}`,
+      ...ind(cw.step3),
+      `  ${cw.step3Conclusion}`,
+      "",
+      `Step 4: ${cw.titles[4]}`,
+      ...ind(cw.step4, "  - "),
+      "",
+      `Step 5: ${cw.titles[5]}`,
+      ...ind(cw.step5),
+      "",
+      `Step 6: ${cw.titles[6]}`,
+      ...ind(cw.step6),
+      "",
+      `Step 7: ${cw.titles[7]}`,
+      `  ${w7.formula}`,
+      `  Known: ${w7.known.map(([k, v]) => `${k} = ${v}`).join(", ")}`,
+      `  ${w7.eHead}`,
+      `    ${w7.eLine}`,
+      `  ${w7.cHead}`,
+      ...(w7.cRows ? ["      e        C", ...w7.cRows.map(([e, cv]) => `    ${e.padEnd(8)}  ${cv}`)] : []),
+      ...(w7.interpNote ? [`  ${w7.interpNote}`] : []),
+      ...w7.interp.map((l) => `    ${l}`),
+      `    [ ${w7.cBox} ]`,
+      ...w7.fdLines.map((l) => `  ${l}`),
+      `  Beam strength ${w7.fsLine}`,
+      `  ${w7.verdict}`,
+      "",
+      `Step 8: ${cw.titles[8]}`,
+      ...ind(cw.step8),
+      `  Fw = ${c.fw.toFixed(2)} N, Fd = ${c.fd.toFixed(2)} N`,
+      "",
+      `Step 9: ${cw.titles[9]}`,
+      `  ${s9.verdictText}`,
+      ...ind(cw.step9, "  - "),
+      ...(s9.warnings || []).map((w) => `  ! ${w}`),
+      "======================================================================",
+    ].join("\n");
+  }
+
+  // Page cards for the centre-distance (notebook) path — same card classes as the other path.
+  function notebookCards(res, cw) {
+    const s1 = res.step1_given;
     const s2 = res.step2_velocityRatio;
     const s5 = res.step5_moduleCalc;
     const c = res.checks;
-    const out = {};
-    if (s2.mode === "centre") {
-      out.step2 = [
-        `Centre distance given: a = ${s2.a} mm, i = ${num(s2.i, 3)}`,
-        `d₁ + d₂ = 2a = ${num(2 * s2.a, 3)} mm and d₂ = i·d₁ → d₁ = 2a / (1 + i) = ${num(2 * s2.a, 3)} / ${num(1 + s2.i, 3)} = ${num(s2.d1Known, 3)} mm, d₂ = ${num(s2.d2Known, 3)} mm`,
-        `v = π·d₁·N₁ / 60000 = π × ${num(s2.d1Known, 3)} × ${s2.n1} / 60000 = ${s2.vKnown.toFixed(2)} m/s (known — does not depend on m)`,
-        `z₁ = d₁ / m = ${num(s2.d1Known, 3)} / m,  z₂ = i·z₁ = ${num(s2.d2Known, 3)} / m`,
-      ];
-      out.step5 = [
-        `v = ${s5.vPrelim.toFixed(2)} m/s (Step 2), Cv = ${s5.cvFormula} = ${s5.cvPrelim.toFixed(4)}`,
-        `Fₜ = 1000·P·Cₛ / v = ${num(s5.ftNumerator, 1)} / ${s5.vPrelim.toFixed(3)} = ${s5.ftPrelim.toFixed(2)} N`,
-        `Lewis: Fₜ = σd·Cv·b·π·y·m with b = ${res.step4_assumptions.faceWidthFactor}m, y = ${s5.lewisA} − ${s5.lewisB}/z₁, z₁ = ${num(s5.d1Known, 3)}/m → m = ${s5.mPrelim.toFixed(3)} mm`,
-      ];
-      out.trials = s5.trials.map((t) =>
-        t.whole
-          ? `Try m = ${t.m} mm: z₁ = ${num(s5.d1Known, 3)}/${t.m} = ${t.z1}, z₂ = ${t.z2}, y = ${t.y.toFixed(4)} (${t.weaker}), σd·Cv·b·π·y·m = ${t.capacity.toFixed(2)} N ${t.ok ? "≥ Fₜ → safe, select m = " + t.m + " mm" : "< Fₜ → not safe → try next module"}`
-          : `Try m = ${t.m} mm: z₁ = ${num(s5.d1Known, 3)}/${t.m} = ${num(t.z1, 3)} (not a whole number) → skip`
-      );
-    } else {
-      out.step2 = [`i = N₁ / N₂ = z₂ / z₁ = ${s2.n1} / ${s2.n2} = ${s2.i.toFixed(3)}   ⇒   z₂ = i × z₁ = ${s2.i.toFixed(3)} × ${s2.z1} = ${s2.z2} teeth`];
-      if (s2.consistencyNote) out.step2.push(s2.consistencyNote);
-      out.step5 = null;
-      out.trials = [];
-    }
-    out.wear = c.kDirect
-      ? `K = ${c.K.toFixed(4)} MPa (Table 12.16, direct value for this material pair)`
-      : `σes = 2.75 × BHN − 70 = 2.75 × ${c.bhnEff} − 70 = ${num(c.sigmaEs, 2)} MPa (BHN of the softer member, ${c.softerMember})   |   K = (σes² · sin ${c.phiDeg}° / 1.4)(1/E₁ + 1/E₂) = ${c.K.toFixed(4)} MPa`;
-    return out;
+    const s9 = res.step9_conclusion;
+    const box = (lines) => `<div class="formula-box">${lines.join("<br>")}</div>`;
+    const chip = (ok, yes, no) => `<span class="check-chip ${ok ? "is-pass" : "is-fail"}">${ok ? yes : no}</span>`;
+    const card = (n, title, right, body) => `
+      <article class="step-card">
+        <div class="step-card-header">
+          <div class="step-title-group">
+            <span class="step-num">STEP ${n}</span>
+            <h4 class="step-title">${title}</h4>
+          </div>
+          ${right}
+        </div>
+        ${body}
+      </article>`;
+    const kv = (pairs) => `
+        <div class="step-kv-grid">
+          ${pairs.map(([l, v]) => `
+          <div class="step-kv">
+            <div class="step-kv-label">${l}</div>
+            <div class="step-kv-value">${v}</div>
+          </div>`).join("")}
+        </div>`;
+    return [
+      card(1, "Given Data", `<span class="step-ref">Extracted from Question</span>`,
+        `<div class="gv-panel" data-gv="before"></div>${kv(s1.map((g) => [`${g.label} · ${g.tag}`, g.value]))}`),
+      card(2, cw.titles[2], `<span class="step-ref">Kinematics</span>`,
+        box(cw.step2) + kv([["d₁ / d₂", `${num(s2.d1Known)} mm / ${num(s2.d2Known)} mm`], ["n₂", `${num(s2.n2, 2)} rpm`], ["z₁ / z₂ (final, m = " + s5.selectedModule + " mm)", `${s2.z1} / ${s2.z2}`]])),
+      card(3, cw.titles[3], `<span class="step-ref">${res.step3_weakest.toothProfileLabel}</span>`,
+        box(cw.step3) + `<div class="step-highlight">${cw.step3Conclusion}</div>`),
+      card(4, cw.titles[4], `<span class="step-ref">Design Data Handbook Standards</span>`,
+        `<ul class="assumptions-list">${cw.step4.map((a) => `<li>${a}</li>`).join("")}</ul>`),
+      card(5, cw.titles[5], `<span class="step-ref">Eq. 12.7(a), 12.6, 12.5(a) · Table 12.2</span>`,
+        box(cw.step5) + kv([["Calculated module (m)", `${s5.mPrelim.toFixed(3)} mm`], ["Standard module (Table 12.2)", `m = ${s5.selectedModule} mm`], ["Cv", `${c.cv.toFixed(4)} (Eq. ${c.cvSel.eq})`]])),
+      card(6, cw.titles[6], chip(c.staticSafe, "Condition Satisfied", "Not Satisfied"), box(cw.step6)),
+      card(7, cw.titles[7], chip(c.dynamicSafe, "SAFE", "NOT SAFE"),
+        renderStep7Working(res) + kv([["Dynamic Load (Fd)", `${fmt(c.fd, 2)} N`], ["Beam Strength (Fs = σd·b·π·y·m)", `${fmt(c.fs, 2)} N`], ["Comparison (Fs ≥ Fd)", c.dynamicSafe ? "Fs ≥ Fd → Safe" : "Fs < Fd → Not Safe"]])),
+      card(8, cw.titles[8], chip(c.wearSafe, "SAFE", "NOT SAFE"),
+        box(cw.step8) + kv([["Wear Load Capacity (Fw)", `${fmt(c.fw, 2)} N`], ["Dynamic Load (Fd)", `${fmt(c.fd, 2)} N`], ["Comparison (Fw ≥ Fd)", c.wearSafe ? "Fw ≥ Fd → Safe" : "Fw < Fd → Not Safe"]])),
+      card(9, cw.titles[9], chip(s9.allSafe, "SAFE", "NOT SAFE"),
+        `<div class="gv-panel" data-gv="after"></div>
+        <div class="step-highlight"><strong>${s9.verdictText}</strong></div>
+        ${(s9.warnings || []).length ? `<ul class="assumptions-list">${s9.warnings.map((w) => `<li>⚠ ${w}</li>`).join("")}</ul>` : ""}
+        ${box(cw.step9)}
+        <div class="dimensions-title">Final Recommended Dimensions</div>` +
+        kv([["Module (m)", `${s5.selectedModule} mm`], ["Teeth (z₁ / z₂)", `${s2.z1} / ${s2.z2}`], ["Pitch Diameters (d₁ / d₂)", `${num(c.d1)} mm / ${num(c.d2)} mm`], ["Face Width (b) &amp; Center Dist (a)", `b = ${c.b} mm · a = ${fmt(c.centerDistance, 1)} mm`]])),
+    ].join("");
   }
 
   function buildPlainTextReport(res) {
@@ -198,6 +412,7 @@
     const s9 = res.step9_conclusion;
     const w7 = step7Working(res);
     const cw = caseWorking(res);
+    if (cw.notebook) return notebookReport(res, cw, w7);
 
     return [
       "======================================================================",
@@ -214,13 +429,12 @@
       `  Tooth Profile: ${s3.toothProfileLabel} -> y = ${s3.lewisPinion.formula}`,
       `  Pinion: y1 = ${s3.lewisPinion.y.toFixed(4)}, sigma_d1 * y1 = ${s3.pinionMat.sigmaD} * ${s3.lewisPinion.y.toFixed(4)} = ${s3.pinionStrength.toFixed(3)} MPa`,
       `  Gear  : y2 = ${s3.lewisGear.y.toFixed(4)}, sigma_d2 * y2 = ${s3.gearMat.sigmaD} * ${s3.lewisGear.y.toFixed(4)} = ${s3.gearStrength.toFixed(3)} MPa`,
-      ...(s3.caseBNote ? [`  ${s3.caseBNote}`] : []),
       `  => ${s3.weakerMember} has the smaller (sigma_d * y) value, so ${s3.weakerMember} is the weaker member. Design is based on ${s3.weakerMember}.`,
       "",
       "Step 4: Assumptions",
-      `  - Service factor Cs = ${s4.cs.toFixed(2)} (Table 12.8, ${s4.loadLabel}${s4.loadAssumed ? " (assumed)" : ""} + ${s4.serviceBucket}${s4.dutyAssumed ? " (assumed)" : ""})`,
+      `  - Service factor ${s4.csText}`,
       `  - Face width b = ${s4.faceWidthFactor}m`,
-      `  - Gear quality: ${s4.qualityDesc}`,
+      `  - Velocity factor (Eq. 12.6, p. 205): ${s4.cvText}`,
       ...s4.extraAssumptions.map((a) => `  - ${a}`),
       "",
       "Step 5: Module Calculation based on Static Strength (Lewis Equation, Eq. 12.5a)",
@@ -231,12 +445,14 @@
             `  v = (pi * d1 * N1) / 60000 = ${s5.vCoeff.toFixed(4)} * m [m/s]`,
             `  Lewis Equation: Ft = pi * sigma_d * Cv * b * y * m, with Cv = ${s5.cvFormula}`,
             `  Solving iteratively: m = ${s5.mPrelim.toFixed(3)} mm (at v = ${s5.vPrelim.toFixed(3)} m/s, Cv = ${s5.cvPrelim.toFixed(4)})`,
+            `  Cv at this v: ${s5.cvSelPrelim.text}`,
           ]),
       `  Selecting standard module from Table 12.2: m = ${s5.selectedModule} mm`,
       "",
       "Step 6: Check for Static Loading (Eq. 12.5a)",
       `  b = ${c.b} mm, d1 = ${c.d1} mm, d2 = ${c.d2} mm`,
-      `  v = ${c.v.toFixed(3)} m/s, Cv = ${c.cv.toFixed(4)}, Ft = ${c.ft.toFixed(2)} N`,
+      `  v = ${c.v.toFixed(3)} m/s, Ft = ${c.ft.toFixed(2)} N`,
+      `  Cv re-selected for this v: ${c.cvSel.text}`,
       `  Induced stress sigma_d' = Ft / (pi * Cv * b * y * m) = ${c.sigmaDInduced.toFixed(2)} MPa`,
       `  Allowable stress sigma_d = ${s3.governingMat.sigmaD} MPa -> ${c.staticSafe ? "Condition satisfied (sigma_d' <= sigma_d)" : "Not satisfied (sigma_d' > sigma_d)"}`,
       "",
@@ -322,7 +538,7 @@
       </div>
     `;
 
-    stepsGrid.innerHTML = [
+    stepsGrid.innerHTML = cw.notebook ? notebookCards(res, cw) : [
       // Step 1
       `
       <article class="step-card">
@@ -401,7 +617,6 @@
             <div class="step-kv-value">${s3.weakerMember} (Governing σd = ${s3.governingMat.sigmaD} MPa)</div>
           </div>
         </div>
-        ${s3.caseBNote ? `<div class="formula-box">${s3.caseBNote}</div>` : ""}
         <div class="step-highlight">
           Since (σd × y) for the <strong>${s3.weakerMember}</strong> is smaller, the <strong>${s3.weakerMember}</strong> is the weaker member. Hence, the design is based on the ${s3.weakerMember}.
         </div>
@@ -419,9 +634,9 @@
           <span class="step-ref">Design Data Handbook Standards</span>
         </div>
         <ul class="assumptions-list">
-          <li>Service Factor Cₛ = <strong>${s4.cs.toFixed(2)}</strong> (from Table 12.8, ${s4.loadLabel}${s4.loadAssumed ? " (assumed)" : ""} + ${s4.serviceBucket}${s4.dutyAssumed ? " (assumed)" : ""}).</li>
+          <li>Service factor ${s4.csText}.</li>
           <li>Face width b = <strong>${s4.faceWidthFactor}m</strong>.</li>
-          <li>Gear manufacturing quality: <strong>${s4.qualityDesc}</strong>.</li>
+          <li>Velocity factor Cv from Eq. 12.6(a)–(e), p. 205: <strong>${s4.cvText}</strong>.</li>
           ${s4.extraAssumptions.map((a) => `<li>${a}</li>`).join("")}
         </ul>
       </article>
@@ -441,7 +656,7 @@
           ? `<div class="formula-box">${cw.step5.join("<br>")}</div>
         <div class="formula-box">${cw.trials.join("<br>")}</div>`
           : `<div class="formula-box">v = (π × d₁ × N₁) / 60,000 = ${s5.vCoeff.toFixed(4)} × m [m/s]   |   Fₜ = (1000 × P × Cₛ) / v = ${fmt(s5.ftNumerator, 1)} / v [N]</div>
-        <div class="formula-box">Lewis Equation: Fₜ = π × σd × Cᵥ × b × y × m   (with Cᵥ = ${s5.cvFormula})</div>`}
+        <div class="formula-box">Lewis Equation: Fₜ = π × σd × Cᵥ × b × y × m<br>Cv at the converged v: ${s5.cvSelPrelim.text}</div>`}
         <div class="step-kv-grid">
           <div class="step-kv">
             <div class="step-kv-label">Converged Velocity &amp; Cᵥ</div>
@@ -469,7 +684,7 @@
           </div>
           <span class="check-chip ${c.staticSafe ? "is-pass" : "is-fail"}">${c.staticSafe ? "Condition Satisfied" : "Not Satisfied"}</span>
         </div>
-        <div class="formula-box">σd' = Fₜ / (π × Cᵥ × b × y × m) = ${fmt(c.ft, 2)} / (π × ${c.cv.toFixed(4)} × ${c.b} × ${s3.governingLewis.y.toFixed(4)} × ${s5.selectedModule}) = ${fmt(c.sigmaDInduced, 2)} MPa</div>
+        <div class="formula-box">Cv re-selected for v = ${c.v.toFixed(2)} m/s: ${c.cvSel.text}<br>σd' = Fₜ / (π × Cᵥ × b × y × m) = ${fmt(c.ft, 2)} / (π × ${c.cv.toFixed(4)} × ${c.b} × ${s3.governingLewis.y.toFixed(4)} × ${s5.selectedModule}) = ${fmt(c.sigmaDInduced, 2)} MPa</div>
         <div class="step-kv-grid">
           <div class="step-kv">
             <div class="step-kv-label">Recalculated b, v, Cᵥ, Fₜ</div>
