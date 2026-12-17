@@ -24,7 +24,6 @@
   const parseStatus = document.getElementById("parseStatus");
 
   const resultsSection = document.getElementById("resultsSection");
-  const verdictCard = document.getElementById("verdictCard");
   const kpiStrip = document.getElementById("kpiStrip");
   const understoodPanel = document.getElementById("understoodPanel");
   const stepsGrid = document.getElementById("stepsGrid");
@@ -459,20 +458,6 @@
     const s4 = res.step4_assumptions;
     const s5 = res.step5_moduleCalc;
     const c = res.checks;
-    const s9 = res.step9_conclusion;
-
-    verdictCard.className = `verdict-card ${s9.allSafe ? "is-safe" : "is-unsafe"}`;
-    verdictCard.innerHTML = `
-      <div>
-        <span class="verdict-status-pill">${s9.allSafe ? "✓ SAFE" : "✕ NOT SAFE"}</span>
-        <h4 class="verdict-title">${s9.verdictText}</h4>
-      </div>
-      <div class="verdict-badges">
-        <span class="check-chip ${c.staticSafe ? "is-pass" : "is-fail"}">Static: ${c.staticSafe ? "SAFE" : "NOT SAFE"}</span>
-        <span class="check-chip ${c.dynamicSafe ? "is-pass" : "is-fail"}">Dynamic: ${c.dynamicSafe ? "SAFE" : "NOT SAFE"}</span>
-        <span class="check-chip ${c.wearSafe ? "is-pass" : "is-fail"}">Wear: ${c.wearSafe ? "SAFE" : "NOT SAFE"}</span>
-      </div>
-    `;
 
     kpiStrip.innerHTML = `
       <div class="kpi-box">
